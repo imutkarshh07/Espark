@@ -1199,7 +1199,17 @@ export default function FocusModeScreen() {
             </View>
 
             <ScrollView style={{ maxHeight: 320, marginVertical: 8 }}>
-              {filteredApps.map((item) => (
+              {filteredApps.length === 0 ? (
+                <View style={{ paddingVertical: 20, paddingHorizontal: 8, alignItems: 'center', gap: 6 }}>
+                  <MaterialIcons name="phonelink-off" size={26} color={colors.onSurfaceVariant} />
+                  <Text style={{ color: colors.onSurfaceVariant, fontSize: 12, textAlign: 'center', lineHeight: 17 }}>
+                    {installedApps.length === 0
+                      ? 'Installed apps can only be listed from a native Android build. Build the ESpark APK (or a development build) to choose the apps you allow here.'
+                      : 'No installed app matches that search.'}
+                  </Text>
+                </View>
+              ) : (
+                filteredApps.map((item) => (
                 <TouchableOpacity
                   key={item.packageName}
                   style={[
@@ -1242,7 +1252,8 @@ export default function FocusModeScreen() {
                     color={item.enabled ? colors.primary : colors.outline}
                   />
                 </TouchableOpacity>
-              ))}
+                ))
+              )}
             </ScrollView>
 
             <TouchableOpacity

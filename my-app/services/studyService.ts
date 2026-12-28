@@ -77,6 +77,12 @@ export const studyService = {
     return res.data;
   },
 
+  /** Re-run the real AI diagnosis for one mistake (POST /mistakes/:id/diagnose). */
+  async retryMistakeDiagnosis(id: string) {
+    const res: any = await api.post(`/mistakes/${id}/diagnose`);
+    return res.data;
+  },
+
   async listInsights() {
     const res: any = await api.get('/insights');
     return res.data;

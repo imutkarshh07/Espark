@@ -156,6 +156,27 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-publishable-key
 EXPO_PUBLIC_API_URL=http://localhost:5000/api   # Android emulator: http://10.0.2.2:5000/api
 ```
 
+The mobile screens render the API's diagnosis state instead of inventing one. `diagnosis_status` is
+`pending`, `diagnosed` or `failed`, `reason` exists only for a real diagnosis, and a pending or failed
+row shows **Run AI diagnosis** / **Retry AI diagnosis**, which calls `POST /api/mistakes/:id/diagnose`
+and reloads the row. No screen falls back to example mistakes, example percentages or a fabricated
+installed-app list; missing data is shown as missing.
+
+Checks before shipping a mobile change:
+
+```bash
+cd my-app
+npx tsc --noEmit
+npx expo-doctor
+npx expo export --platform android --output-dir /tmp/export-android
+npx expo export --platform ios --output-dir /tmp/export-ios
+```
+
+An installable Android APK is built with EAS: `eas build --profile preview --platform android`.
+`eas.json` already sets `buildType: apk` plus the public `EXPO_PUBLIC_*` values for the `preview` and
+`production` profiles, and `app.json` carries the EAS `projectId`, so the build needs the owner's Expo
+account, not a local Android SDK.
+
 ---
 
 ## 7. Both services at once

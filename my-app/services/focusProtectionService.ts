@@ -23,44 +23,6 @@ export interface FocusProtectionStatus {
   statusBadge: 'ENABLED' | 'PARTIAL' | 'DISABLED' | 'UNAVAILABLE_IN_EXPO_GO';
 }
 
-// Fallback curated study apps when running inside Expo Go / non-native environment
-const FALLBACK_STUDY_APPS: InstalledApp[] = [
-  {
-    name: 'Scientific Calculator',
-    packageName: 'com.google.android.calculator',
-    isSystemApp: true,
-    launchable: true,
-    enabled: true,
-  },
-  {
-    name: 'Study Notes & PDF Reader',
-    packageName: 'com.google.android.apps.docs',
-    isSystemApp: false,
-    launchable: true,
-    enabled: true,
-  },
-  {
-    name: 'Clock & Timer',
-    packageName: 'com.google.android.deskclock',
-    isSystemApp: true,
-    launchable: true,
-    enabled: false,
-  },
-  {
-    name: 'Ambient Study Audio',
-    packageName: 'com.spotify.music',
-    isSystemApp: false,
-    launchable: true,
-    enabled: true,
-  },
-  {
-    name: 'Emergency Calls',
-    packageName: 'com.google.android.dialer',
-    isSystemApp: true,
-    launchable: true,
-    enabled: true,
-  },
-];
 
 /**
  * Focus Protection Service
@@ -142,11 +104,13 @@ export const focusProtectionService = {
           return apps.sort((a, b) => a.name.localeCompare(b.name));
         }
       } catch (err) {
-        console.warn('[FocusProtection] Native getInstalledApps error, falling back:', err);
+        console.warn('[FocusProtection] Native getInstalledApps error:', err);
       }
     }
 
-    return FALLBACK_STUDY_APPS;
+    // No native module means no real PackageManager: return nothing rather than
+    // a fabricated list of apps the device may not have.
+    return [];
   },
 
   /**

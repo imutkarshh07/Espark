@@ -14,23 +14,17 @@ interface Segment {
 interface DonutChartProps {
   total: number;
   totalLabel?: string;
-  segments?: Segment[];
+  segments: Segment[];
   size?: number;
   strokeWidth?: number;
 }
 
-export const defaultSegments: Segment[] = [
-  { label: 'Conceptual', percentage: 32, count: 9, color: '#be543c' },
-  { label: 'Time Pressure', percentage: 21, count: 6, color: '#375d92' },
-  { label: 'Careless', percentage: 18, count: 5, color: '#34675f' },
-  { label: 'Calculation', percentage: 15, count: 4, color: '#a13e28' },
-  { label: 'Memory', percentage: 14, count: 4, color: '#822714' },
-];
-
+// No fallback segments on purpose: the chart draws only the counts the caller
+// derived from the user's own records.
 export const DonutChart: React.FC<DonutChartProps> = ({
-  total = 28,
+  total,
   totalLabel = 'Total',
-  segments = defaultSegments,
+  segments,
   size = 140,
   strokeWidth = 14,
 }) => {

@@ -10,13 +10,13 @@ export interface MistakeCategory {
   count: number;
   color: string;
   subtitle: string;
-  rootCause: string;
-  exampleQuestion: string;
-  userAnswer: string;
-  correctAnswer: string;
-  aiCoachTip: string;
+  /** Real text from the user's newest diagnosed mistake in this category, or null. */
+  rootCause: string | null;
+  exampleQuestion: string | null;
+  userAnswer: string | null;
+  correctAnswer: string | null;
+  aiCoachTip: string | null;
   drillCount: number;
-  timeEstimate: string;
 }
 
 interface Props {
@@ -102,56 +102,72 @@ export const MistakeCategoryCard: React.FC<Props> = ({
               <MaterialIcons name="psychology" size={16} color={Theme.colors.primary} />
               <Text style={[styles.analysisLabelText, { color: textColor }]}>Root Cause Diagnosis</Text>
             </View>
-            <Text style={[styles.analysisBodyText, { color: subColor }]}>{item.rootCause}</Text>
+            <Text style={[styles.analysisBodyText, { color: subColor }]}>
+              {item.rootCause || 'No AI diagnosis exists for the mistakes in this category yet.'}
+            </Text>
           </View>
 
           {/* Practice Mistake Snapshot */}
-          <View style={[styles.exampleCard, { backgroundColor: colors?.background || Theme.colors.surfaceContainerLow }]}>
-            <View style={styles.exampleHeader}>
-              <MaterialIcons name="error-outline" size={14} color={Theme.colors.error} />
-              <Text style={styles.exampleTag}>RECENT TEST SNAPSHOT</Text>
-            </View>
-            <Text style={[styles.exampleQuestionText, { color: textColor }]}>"{item.exampleQuestion}"</Text>
+          {item.exampleQuestion ? (
+            <View style={[styles.exampleCard, { backgroundColor: colors?.background || Theme.colors.surfaceContainerLow }]}>
+              <View style={styles.exampleHeader}>
+                <MaterialIcons name="error-outline" size={14} color={Theme.colors.error} />
+                <Text style={styles.exampleTag}>RECENT TEST SNAPSHOT</Text>
+              </View>
+              <Text style={[styles.exampleQuestionText, { color: textColor }]}>"{item.exampleQuestion}"</Text>
 
-            <View style={styles.answerComparisonBox}>
-              <View style={styles.choiceRow}>
-                <MaterialIcons name="close" size={14} color={Theme.colors.error} />
-                <Text style={styles.userChoiceText}>
-                  <Text style={styles.boldLabel}>You chose: </Text>
-                  {item.userAnswer}
-                </Text>
-              </View>
-              <View style={styles.choiceRow}>
-                <MaterialIcons name="check" size={14} color="#10B981" />
-                <Text style={styles.correctChoiceText}>
-                  <Text style={styles.boldLabel}>Correct: </Text>
-                  {item.correctAnswer}
-                </Text>
+              <View style={styles.answerComparisonBox}>
+                {item.userAnswer ? (
+                  <View style={styles.choiceRow}>
+                    <MaterialIcons name="close" size={14} color={Theme.colors.error} />
+                    <Text style={styles.userChoiceText}>
+                      <Text style={styles.boldLabel}>You chose: </Text>
+                      {item.userAnswer}
+                    </Text>
+                  </View>
+                ) : null}
+                {item.correctAnswer ? (
+                  <View style={styles.choiceRow}>
+                    <MaterialIcons name="check" size={14} color="#10B981" />
+                    <Text style={styles.correctChoiceText}>
+                      <Text style={styles.boldLabel}>Correct: </Text>
+                      {item.correctAnswer}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </View>
-          </View>
+          ) : null}
 
           {/* AI Coach Strategy */}
-          <View style={[styles.coachTipSnippet, { backgroundColor: colors?.background || Theme.colors.tertiaryFixed }]}>
-            <View style={styles.coachTipHeader}>
-              <MaterialIcons name="lightbulb" size={15} color="#F59E0B" />
-              <Text style={[styles.coachTipTitle, { color: textColor }]}>AI Coach Fix</Text>
+          {item.aiCoachTip ? (
+            <View style={[styles.coachTipSnippet, { backgroundColor: colors?.background || Theme.colors.tertiaryFixed }]}>
+              <View style={styles.coachTipHeader}>
+                <MaterialIcons name="lightbulb" size={15} color="#F59E0B" />
+                <Text style={[styles.coachTipTitle, { color: textColor }]}>AI Coach Fix</Text>
+              </View>
+              <Text style={[styles.coachTipBody, { color: subColor }]}>{item.aiCoachTip}</Text>
             </View>
-            <Text style={[styles.coachTipBody, { color: subColor }]}>{item.aiCoachTip}</Text>
-          </View>
+          ) : null}
 
           {/* Action Row */}
           <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={[styles.drillBtn, { backgroundColor: item.color }]}
-              onPress={() => onLaunchDrill(item)}
-              activeOpacity={0.85}
-            >
-              <MaterialIcons name="play-arrow" size={18} color="#FFFFFF" />
-              <Text style={styles.drillBtnText}>
-                Launch Targeted Drill ({item.drillCount} Qs • {item.timeEstimate})
+            {item.drillCount > 0 ? (
+              <TouchableOpacity
+                style={[styles.drillBtn, { backgroundColor: item.color }]}
+                onPress={() => onLaunchDrill(item)}
+                activeOpacity={0.85}
+              >
+                <MaterialIcons name="play-arrow" size={18} color="#FFFFFF" />
+                <Text style={styles.drillBtnText}>
+                  Launch Targeted Drill ({item.drillCount} {item.drillCount === 1 ? 'question' : 'questions'})
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <Text style={[styles.analysisBodyText, { color: subColor }]}>
+                No practice questions were generated for the mistakes in this category.
               </Text>
-            </TouchableOpacity>
+            )}
           </View>
         </View>
       )}

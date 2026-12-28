@@ -103,8 +103,8 @@ export default function HomeDashboardScreen() {
           // Dynamic priority weak chapters from user's actual mistakes
           const chapterCounts: Record<string, { subject: string; count: number }> = {};
           safeMistakes.forEach((m: any) => {
-            const topic = m.questions?.topic || m.topic || 'Core Concept';
-            const subject = m.questions?.subject || m.subject || profile?.exam || 'Practice';
+            const topic = m.questions?.topic || m.topic || 'Untitled topic';
+            const subject = m.questions?.subject || m.subject || profile?.exam || 'Subject not recorded';
             if (!chapterCounts[topic]) {
               chapterCounts[topic] = { subject, count: 0 };
             }
@@ -299,7 +299,16 @@ export default function HomeDashboardScreen() {
             </View>
           ) : (
             <View style={styles.distributionBody}>
-              <DonutChart total={mistakeCount} size={115} />
+              <DonutChart
+                total={mistakeCount}
+                size={115}
+                segments={categoryBreakdown.map((item) => ({
+                  label: item.label,
+                  percentage: Number(item.pct.replace('%', '')) || 0,
+                  count: item.count,
+                  color: item.color,
+                }))}
+              />
 
               <View style={styles.legendContainer}>
                 {categoryBreakdown.map((item) => (

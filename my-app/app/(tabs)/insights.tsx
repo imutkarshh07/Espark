@@ -18,6 +18,78 @@ import { studyService } from '../../services/studyService';
 import { useTheme } from '../../context/ThemeContext';
 import { MistakeCategoryCard, MistakeCategory } from '../../components/insights/MistakeCategoryCard';
 import { RecentMistakeCard, RecentMistakeItem } from '../../components/insights/RecentMistakeCard';
+// Category taxonomy: labels, colours and what each category means. Counts,
+// snapshots and coach tips are built from the user's own mistakes at load time.
+// Nothing here stands in for a diagnosis the AI never produced.
+const CATEGORY_TAXONOMY = [
+  { id: 'conceptual', label: 'Conceptual', color: '#be543c', subtitle: 'Knowledge gaps & definition confusions' },
+  { id: 'time-pressure', label: 'Time Pressure', color: '#5176ac', subtitle: 'Rushed answers under the clock' },
+  { id: 'careless', label: 'Careless', color: '#34675f', subtitle: 'Misread stems or options' },
+  { id: 'calculation', label: 'Calculation', color: '#d48b28', subtitle: 'Arithmetic and unit slips' },
+  { id: 'memory-gap', label: 'Memory Gap', color: '#822714', subtitle: 'Recall that did not hold' },
+  { id: 'not-classified', label: 'Not classified', color: '#8a8a8a', subtitle: 'No completed AI diagnosis yet' },
+];
+
+const textOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+
+const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+const categoryIdFor = (mistake: any): string => {
+  if (mistake?.diagnosis_status !== 'diagnosed') return 'not-classified';
+  const raw = typeof mistake?.category === 'string' ? mistake.category.toLowerCase() : '';
+  if (raw.includes('concept')) return 'conceptual';
+  if (raw.includes('time')) return 'time-pressure';
+  if (raw.includes('careless')) return 'careless';
+  if (raw.includes('calc')) return 'calculation';
+  if (raw.includes('mem')) return 'memory-gap';
+  return 'not-classified';
+};
+
+const buildCategories = (mistakes: any[]): MistakeCategory[] => {
+  const total = mistakes.length;
+  const categories = CATEGORY_TAXONOMY.map((entry) => ({
+    ...entry,
+    percentage: 0,
+    count: 0,
+    rootCause: null as string | null,
+    exampleQuestion: null as string | null,
+    userAnswer: null as string | null,
+    correctAnswer: null as string | null,
+    aiCoachTip: null as string | null,
+    drillCount: 0,
+  }));
+
+  mistakes.forEach((mistake) => {
+    const id = categoryIdFor(mistake);
+    const category = categories.find((entry) => entry.id === id);
+    if (!category) return;
+    const insight = mistake?.insight || (Array.isArray(mistake?.insights) ? mistake.insights[0] : null) || {};
+    const drills = Array.isArray(insight.practice_questions) ? insight.practice_questions.length : 0;
+    category.count += 1;
+    category.drillCount += drills;
+
+    // Snapshot the newest mistake in the category that actually carries text.
+    if (!category.exampleQuestion) {
+      const questionText = textOrNull(mistake?.questions?.question_text);
+      if (questionText) {
+        category.exampleQuestion = questionText;
+        category.userAnswer = textOrNull(mistake?.student_answer);
+        category.correctAnswer = textOrNull(mistake?.correct_answer);
+        category.rootCause = textOrNull(mistake?.reason);
+        category.aiCoachTip = textOrNull(insight.recommended_action);
+      }
+    }
+  });
+
+  return categories
+    .map((category) => ({
+      ...category,
+      percentage: total > 0 ? Math.round((category.count / total) * 100) : 0,
+    }))
+    .filter((category) => category.count > 0);
+};
+
 export default function InsightsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
@@ -39,132 +111,13 @@ export default function InsightsScreen() {
     setExpandedMistakeId((prev) => (prev === id ? null : id));
   };
 
-  const defaultDetailedSegments: MistakeCategory[] = [
-    {
-      id: 'conceptual',
-      label: 'Conceptual',
-      percentage: 32,
-      count: 38,
-      color: '#be543c',
-      subtitle: 'Knowledge gaps & definition confusions',
-      rootCause: 'Inversion of core principles or terminology (e.g. Phenotype vs Genotype).',
-      exampleQuestion: 'Which term describes observable structural traits in offspring?',
-      userAnswer: 'Genotype (Inverted definition with heritable code)',
-      correctAnswer: 'Phenotype (Observable physical manifestation)',
-      aiCoachTip: 'Highlight the question stem keywords. Look for "observable" vs "heritable code" before choosing.',
-      drillCount: 3,
-      timeEstimate: '4 mins',
-    },
-    {
-      id: 'time-pressure',
-      label: 'Time Pressure',
-      percentage: 21,
-      count: 25,
-      color: '#5176ac',
-      subtitle: 'Rushing during the final 30 seconds',
-      rootCause: 'Speed-reading under 15 seconds led to misidentifying negative qualifiers ("EXCEPT", "NOT true").',
-      exampleQuestion: 'All of the following occur during Anaphase I EXCEPT:',
-      userAnswer: 'Centromere splitting (Correct answer was missed because stem had EXCEPT)',
-      correctAnswer: 'Homologous chromosomes separate to opposite poles',
-      aiCoachTip: 'Flag negative qualifiers immediately using a quick double-check before selecting.',
-      drillCount: 2,
-      timeEstimate: '3 mins',
-    },
-    {
-      id: 'careless',
-      label: 'Careless',
-      percentage: 18,
-      count: 22,
-      color: '#34675f',
-      subtitle: 'Misreading numbers or parent genotypes',
-      rootCause: 'Overlooking parent cross notation (e.g. heterozygous Bb × bb vs Bb × Bb).',
-      exampleQuestion: 'Probability of homozygous recessive offspring from Bb × Bb cross:',
-      userAnswer: '1/2 (50% - miscalculated monohybrid ratio)',
-      correctAnswer: '1/4 (25% - 1 BB : 2 Bb : 1 bb)',
-      aiCoachTip: 'Always sketch a 2x2 Punnett square on scratchpad before finalizing cross ratios.',
-      drillCount: 3,
-      timeEstimate: '5 mins',
-    },
-    {
-      id: 'calculation',
-      label: 'Calculation',
-      percentage: 15,
-      count: 18,
-      color: '#d48b28',
-      subtitle: 'Dihybrid fractions & linkage math errors',
-      rootCause: 'Fraction multiplication slips when calculating double-recombinant frequencies.',
-      exampleQuestion: 'Expected recombinant frequency in a testcross with 12 cM map distance:',
-      userAnswer: '24% (Doubled map distance instead of direct cM translation)',
-      correctAnswer: '12% (1 cM = 1% recombination frequency)',
-      aiCoachTip: 'Remember: 1 centimorgan (cM) = 1% recombination frequency strictly.',
-      drillCount: 4,
-      timeEstimate: '6 mins',
-    },
-    {
-      id: 'memory-gap',
-      label: 'Memory Gap',
-      percentage: 14,
-      count: 17,
-      color: '#822714',
-      subtitle: 'Recall decay over 14+ days',
-      rootCause: 'Enzyme name recall in DNA replication fork without active spaced retrieval.',
-      exampleQuestion: 'Which enzyme relieves supercoiling tension ahead of replication fork?',
-      userAnswer: 'Helicase (Unwinds strands, does not relieve torsion)',
-      correctAnswer: 'Topoisomerase (DNA Gyrase)',
-      aiCoachTip: 'Schedule flashcard micro-review at 48h and 7-day intervals for enzyme pathways.',
-      drillCount: 2,
-      timeEstimate: '2 mins',
-    },
-  ];
-
-  const defaultRecentMistakes: RecentMistakeItem[] = [
-    {
-      id: 'm1',
-      questionNumber: 3,
-      subject: 'Biology',
-      topic: 'Genetics',
-      category: 'Conceptual',
-      categoryColor: '#be543c',
-      summary: 'Confused Phenotype with Genotype allelic combination',
-      fullQuestion: 'Which of the following terms correctly represents the observable physiological or structural characteristics of an organism produced by the interaction of its genes and environment?',
-      studentAnswer: 'Option B: Genotype',
-      correctAnswer: 'Option D: Phenotype',
-      keyTakeaway: 'Phenotype = Physical manifestation. Genotype = Allelic code (BB, Bb, bb).',
-    },
-    {
-      id: 'm2',
-      questionNumber: 7,
-      subject: 'Biology',
-      topic: 'Cell Cycle',
-      category: 'Careless',
-      categoryColor: '#34675f',
-      summary: 'Centromere division in Meiosis Anaphase I vs II',
-      fullQuestion: 'During which phase of meiotic cell division do the centromeres actually divide, allowing sister chromatids to disjoin?',
-      studentAnswer: 'Option A: Anaphase I',
-      correctAnswer: 'Option C: Anaphase II',
-      keyTakeaway: 'In Anaphase I, homologous chromosomes separate; centromeres divide strictly in Anaphase II.',
-    },
-    {
-      id: 'm3',
-      questionNumber: 14,
-      subject: 'Biology',
-      topic: 'Molecular Genetics',
-      category: 'Memory Gap',
-      categoryColor: '#822714',
-      summary: 'Topoisomerase vs Helicase catalytic functions',
-      fullQuestion: 'During DNA replication in prokaryotes, tension generated by positive supercoiling ahead of the replication bubble is resolved by:',
-      studentAnswer: 'Option C: DNA Helicase',
-      correctAnswer: 'Option A: DNA Topoisomerase (Gyrase)',
-      keyTakeaway: 'Helicase unzips hydrogen bonds; Topoisomerase / Gyrase cuts and re-ligates to release torsional strain.',
-    },
-  ];
-
-  const [detailedSegments, setDetailedSegments] = useState<MistakeCategory[]>(defaultDetailedSegments);
+  const [detailedSegments, setDetailedSegments] = useState<MistakeCategory[]>([]);
   const [recentMistakes, setRecentMistakes] = useState<RecentMistakeItem[]>([]);
   const [totalMistakes, setTotalMistakes] = useState<number>(0);
   const [chapterStats, setChapterStats] = useState<{ chapter: string; score: number }[]>([]);
   const [topicStats, setTopicStats] = useState<{ topic: string; subject: string; count: number }[]>([]);
   const [accuracyImprovement, setAccuracyImprovement] = useState<number>(0);
+  const [coachTip, setCoachTip] = useState<string>('');
 
   useEffect(() => {
     async function loadInsightsData() {
@@ -179,54 +132,58 @@ export default function InsightsScreen() {
 
         setTotalMistakes(safeMistakes.length);
 
-        const categoryCounts: Record<string, number> = {
-          conceptual: 0,
-          'time-pressure': 0,
-          careless: 0,
-          calculation: 0,
-          'memory-gap': 0,
-        };
-        safeMistakes.forEach((m: any) => {
-          const cat = m.category?.toLowerCase() || 'conceptual';
-          if (cat.includes('concept')) categoryCounts['conceptual']++;
-          else if (cat.includes('time')) categoryCounts['time-pressure']++;
-          else if (cat.includes('careless')) categoryCounts['careless']++;
-          else if (cat.includes('calc')) categoryCounts['calculation']++;
-          else categoryCounts['memory-gap']++;
-        });
+        const categories = buildCategories(safeMistakes);
+        setDetailedSegments(categories);
 
-        const total = safeMistakes.length;
-        const updated = defaultDetailedSegments.map((seg) => {
-          const c = categoryCounts[seg.id] ?? 0;
-          const pct = total > 0 ? Math.round((c / total) * 100) : 0;
-          return {
-            ...seg,
-            count: c,
-            percentage: pct,
-          };
-        });
-        setDetailedSegments(updated);
+        const undiagnosed = safeMistakes.filter((m: any) => m?.diagnosis_status !== 'diagnosed').length;
+        const topCategory = categories
+          .filter((category) => category.id !== 'not-classified')
+          .sort((a, b) => b.count - a.count)[0];
+        setCoachTip(safeMistakes.length === 0
+          ? 'No mistakes recorded yet, so there is no coaching to show.'
+          : topCategory
+            ? `${topCategory.label} is your most frequent diagnosed category: ${topCategory.count} of ${safeMistakes.length} mistakes${undiagnosed > 0 ? `, with ${undiagnosed} still waiting for a diagnosis` : ''}. Open it above to read the AI root cause.`
+            : `None of your ${safeMistakes.length} mistakes has a completed AI diagnosis yet. Open one to run or retry its diagnosis.`);
 
         if (safeMistakes.length > 0) {
-          const mappedRecent: RecentMistakeItem[] = safeMistakes.slice(0, 5).map((m: any, idx: number) => ({
-            id: m.id || `m-${idx}`,
-            questionNumber: idx + 1,
-            subject: m.questions?.topic || m.attempts?.tests?.subject || 'Practice',
-            topic: m.questions?.topic || m.topic || 'Concept Review',
-            category: (m.category || 'Conceptual').charAt(0).toUpperCase() + (m.category || 'conceptual').slice(1),
-            categoryColor: m.category === 'conceptual' ? '#be543c' : m.category === 'careless' ? '#34675f' : '#5176ac',
-            summary: m.insight?.diagnosis || m.reason || 'Terminology Inversion',
-            fullQuestion: m.questions?.question_text || m.reason || 'Practice question review',
-            studentAnswer: m.student_answer,
-            correctAnswer: m.correct_answer,
-            keyTakeaway: m.insight?.explanation || m.reason || 'Core principle distinction.',
-          }));
+          const mappedRecent: RecentMistakeItem[] = safeMistakes.slice(0, 5).map((m: any, idx: number) => {
+            const status = m?.diagnosis_status === 'pending' || m?.diagnosis_status === 'failed'
+              ? m.diagnosis_status
+              : 'diagnosed';
+            const insight = m?.insight || (Array.isArray(m?.insights) ? m.insights[0] : null) || {};
+            const reason = textOrNull(m?.reason);
+            const errorText = textOrNull(m?.diagnosis_error);
+            const rawCategory = textOrNull(m?.category);
+            const taxonomy = CATEGORY_TAXONOMY.find((entry) => entry.id === categoryIdFor(m));
+
+            const summary = reason || (status === 'pending'
+              ? 'AI diagnosis is still running for this question.'
+              : status === 'failed'
+                ? `AI diagnosis failed${errorText ? `: ${errorText}` : '.'}`
+                : 'The AI returned no diagnosis text for this question.');
+
+            return {
+              id: m.id || `m-${idx}`,
+              questionNumber: idx + 1,
+              subject: textOrNull(m.questions?.topic) || textOrNull(m.attempts?.tests?.subject) || 'Mistake',
+              topic: textOrNull(m.questions?.topic) || 'Untitled question',
+              category: status === 'diagnosed'
+                ? (rawCategory ? titleCase(rawCategory) : 'Not classified')
+                : status === 'pending' ? 'Diagnosing' : 'Diagnosis failed',
+              categoryColor: taxonomy ? taxonomy.color : '#8a8a8a',
+              summary,
+              fullQuestion: textOrNull(m.questions?.question_text),
+              studentAnswer: textOrNull(m.student_answer),
+              correctAnswer: textOrNull(m.correct_answer),
+              keyTakeaway: textOrNull(insight.explanation),
+            };
+          });
           setRecentMistakes(mappedRecent);
 
           const topicMap: Record<string, { subject: string; count: number }> = {};
           safeMistakes.forEach((m: any) => {
-            const top = m.questions?.topic || m.topic || 'Core Concept';
-            const subj = m.questions?.subject || m.subject || 'Syllabus';
+            const top = m.questions?.topic || m.topic || 'Untitled topic';
+            const subj = m.questions?.subject || m.subject || 'Subject not recorded';
             if (!topicMap[top]) topicMap[top] = { subject: subj, count: 0 };
             topicMap[top].count++;
           });
@@ -243,7 +200,7 @@ export default function InsightsScreen() {
         if (safeAttempts.length > 0) {
           const chapterMap: Record<string, { totalScore: number; count: number }> = {};
           safeAttempts.forEach((a: any) => {
-            const ch = a.tests?.chapter || a.tests?.title || 'General Test';
+            const ch = a.tests?.chapter || a.tests?.title || 'Untitled test';
             const sc = parseFloat(a.score) || 0;
             if (!chapterMap[ch]) chapterMap[ch] = { totalScore: 0, count: 0 };
             chapterMap[ch].totalScore += sc;
@@ -585,7 +542,7 @@ export default function InsightsScreen() {
           <View style={styles.coachContent}>
             <Text style={[styles.coachTitle, { color: colors.onSurface }]}>AI Coach Tip</Text>
             <Text style={[styles.coachBody, { color: colors.onSurfaceVariant }]}>
-              Spending 45 seconds reviewing each question’s diagram before calculating reduces careless errors by 24%.
+              {coachTip || 'No coaching to show yet.'}
             </Text>
           </View>
         </View>

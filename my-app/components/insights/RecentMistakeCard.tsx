@@ -11,10 +11,11 @@ export interface RecentMistakeItem {
   category: string;
   categoryColor: string;
   summary: string;
-  fullQuestion: string;
-  studentAnswer: string;
-  correctAnswer: string;
-  keyTakeaway: string;
+  /** Only present when the record really carries it; null means the AI produced nothing. */
+  fullQuestion: string | null;
+  studentAnswer: string | null;
+  correctAnswer: string | null;
+  keyTakeaway: string | null;
 }
 
 interface Props {
@@ -91,26 +92,34 @@ export const RecentMistakeCard: React.FC<Props> = ({
 
       {isOpen && (
         <View style={styles.detailsBox}>
-          <Text style={[styles.fullQuestion, { color: textColor }]}>{mistake.fullQuestion}</Text>
+          {mistake.fullQuestion ? (
+            <Text style={[styles.fullQuestion, { color: textColor }]}>{mistake.fullQuestion}</Text>
+          ) : null}
 
           <View style={[styles.choiceBox, { backgroundColor: colors?.background || Theme.colors.surfaceContainerLow }]}>
-            <Text style={styles.wrongChoice}>
-              <Text style={{ fontWeight: '700', color: '#EF4444' }}>Your Answer: </Text>
-              {mistake.studentAnswer}
-            </Text>
-            <Text style={styles.rightChoice}>
-              <Text style={{ fontWeight: '700', color: '#10B981' }}>Correct Answer: </Text>
-              {mistake.correctAnswer}
-            </Text>
+            {mistake.studentAnswer ? (
+              <Text style={styles.wrongChoice}>
+                <Text style={{ fontWeight: '700', color: '#EF4444' }}>Your Answer: </Text>
+                {mistake.studentAnswer}
+              </Text>
+            ) : null}
+            {mistake.correctAnswer ? (
+              <Text style={styles.rightChoice}>
+                <Text style={{ fontWeight: '700', color: '#10B981' }}>Correct Answer: </Text>
+                {mistake.correctAnswer}
+              </Text>
+            ) : null}
           </View>
 
-          <View style={styles.takeawayBox}>
-            <MaterialIcons name="verified" size={14} color="#10B981" />
-            <Text style={[styles.takeawayText, { color: subColor }]}>
-              <Text style={{ fontWeight: '700', color: textColor }}>Key Takeaway: </Text>
-              {mistake.keyTakeaway}
-            </Text>
-          </View>
+          {mistake.keyTakeaway ? (
+            <View style={styles.takeawayBox}>
+              <MaterialIcons name="verified" size={14} color="#10B981" />
+              <Text style={[styles.takeawayText, { color: subColor }]}>
+                <Text style={{ fontWeight: '700', color: textColor }}>Key Takeaway: </Text>
+                {mistake.keyTakeaway}
+              </Text>
+            </View>
+          ) : null}
 
           <TouchableOpacity
             style={styles.reviewBtn}
