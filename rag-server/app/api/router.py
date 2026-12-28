@@ -18,7 +18,10 @@ from app.api.schemas import (
     DoubtSolverResponse,
     SourceCitation,
 )
-from app.rag.pipeline import RAGPipeline
+from app.rag.pipeline import RAGPipeline, IngestionError
+from app.core.vector_store import VectorStoreError
+from app.embeddings.generator import EmbeddingUnavailableError
+from app.storage.document_store import StorageError
 from app.services.mistake_analyzer import MistakeAnalyzer
 from app.services.gemini_service import GeminiService, GeminiServiceError
 
@@ -33,42 +36,44 @@ mistake_analyzer = MistakeAnalyzer(pipeline=rag_pipeline, gemini_service=gemini_
 
 @api_router.post("/process-document", response_model=ProcessDocumentResponse)
 def process_document(request: ProcessDocumentRequest):
+    """Ingest the uploaded document that is actually stored for this user.
+
+    Reads the stored bytes, extracts their text, chunks, embeds and indexes it,
+    and reports the real counts. Any failure is returned as an error: the
+    service never indexes a placeholder in place of the file.
+    """
     try:
-        # Generate simulated textual chunks if processing from storage path
-        # or load directly if local file exists
-        simulated_text = (
-            f"Study insights comprehensive material on {request.subject} - {request.chapter}. "
-            f"File: {request.file_name}. Key topic principles and definitions are documented here."
-        )
-
-        metadata_base = {
-            "user_id": request.user_id,
-            "document_id": request.document_id,
-            "file_name": request.file_name,
-            "subject": request.subject or "General",
-            "chapter": request.chapter or "General",
-        }
-
-        # Index chunk
-        chunks = rag_pipeline.chunker.chunk_document(
-            pages=[{"page": 1, "text": simulated_text}],
-            metadata_base=metadata_base
-        )
-        texts = [c["text"] for c in chunks]
-        embeddings = rag_pipeline.embedder.embed_texts(texts)
-        metadatas = [c["metadata"] for c in chunks]
-        ids = [c["id"] for c in chunks]
-
-        rag_pipeline.vector_store.add_documents(texts, embeddings, metadatas, ids)
-
-        return ProcessDocumentResponse(
-            status="completed",
+        result = rag_pipeline.ingest_stored_document(
+            storage_path=request.storage_path or "",
+            user_id=request.user_id,
             document_id=request.document_id,
-            chunks_indexed=len(chunks),
-            pages=1,
+            file_name=request.file_name,
+            subject=request.subject or "General",
+            chapter=request.chapter or "General",
+            mime_type=request.mime_type or "",
         )
+        return ProcessDocumentResponse(**result)
+    except (StorageError, IngestionError) as e:
+        logger.warning(
+            "[RAGRouter] Ingestion failed for document %s: %s", request.document_id, e
+        )
+        raise HTTPException(status_code=getattr(e, "status_code", 422), detail=str(e)) from e
+    except (VectorStoreError, EmbeddingUnavailableError) as e:
+        logger.exception("[RAGRouter] Vector indexing unavailable for document %s", request.document_id)
+        raise HTTPException(status_code=503, detail=str(e)) from e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Document processing failed: {str(e)}")
+        logger.exception("[RAGRouter] Document processing failed for %s", request.document_id)
+        raise HTTPException(status_code=500, detail=f"Document processing failed: {e}") from e
+
+
+@api_router.delete("/documents/{document_id}")
+def delete_document(document_id: str, user_id: str):
+    """Remove a document's chunks so deleted notes cannot be cited."""
+    try:
+        rag_pipeline.delete_document(user_id=user_id, document_id=document_id)
+        return {"status": "deleted", "document_id": document_id}
+    except VectorStoreError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
 
 
 @api_router.post("/analyze-mistake", response_model=MistakeAnalysisResponse)
@@ -85,7 +90,16 @@ def analyze_mistake(request: MistakeAnalysisRequest):
             document_ids=request.document_ids,
         )
         return diagnosis
+    except GeminiServiceError as e:
+        raise HTTPException(
+            status_code=e.status_code,
+            detail={"code": e.code, "message": e.public_message},
+        ) from e
+    except VectorStoreError as e:
+        logger.exception("[RAGRouter] Vector retrieval failed during mistake analysis")
+        raise HTTPException(status_code=503, detail=str(e)) from e
     except Exception as e:
+        logger.exception("[RAGRouter] Mistake analysis failed")
         raise HTTPException(status_code=500, detail=f"Mistake analysis failed: {str(e)}")
 
 
@@ -109,24 +123,28 @@ def generate_questions(request: GenerateQuestionsRequest):
 
 @api_router.post("/generate-practice", response_model=GeneratePracticeResponse)
 def generate_practice(request: GeneratePracticeRequest):
+    """Generate real targeted practice questions for a topic with Gemini."""
+    count = max(1, min(int(request.count or 3), 10))
     try:
-        # Prompt Gemini or fallback for practice synthesis
-        questions = [
-            {
-                "question_text": f"Targeted Practice ({request.difficulty}) on {request.topic}: Which statement is mathematically and conceptually valid?",
-                "options": [
-                    f"Correct standard law for {request.topic}",
-                    "Inverse formulation without proportionality constant",
-                    "Common experimental outlier",
-                    "None of the choices"
-                ],
-                "correct_answer": f"Correct standard law for {request.topic}",
-                "explanation": f"Reinforces standard definitions and boundary properties of {request.topic}."
-            }
-        ]
+        questions = gemini_service.generate_quiz_questions(
+            exam="NEET",
+            class_level="Class 12th",
+            subjects=[],
+            chapters={},
+            subtopic=request.topic,
+            difficulty=request.difficulty or "medium",
+            count=count,
+            excluded_questions=[],
+        )
         return GeneratePracticeResponse(practice_questions=questions)
+    except GeminiServiceError as e:
+        raise HTTPException(
+            status_code=e.status_code,
+            detail={"code": e.code, "message": e.public_message},
+        ) from e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Practice generation failed: {str(e)}")
+        logger.exception("[RAGRouter] Practice generation failed")
+        raise HTTPException(status_code=503, detail=f"Practice generation failed: {str(e)}")
 
 
 @api_router.post("/query", response_model=RAGQueryResponse)

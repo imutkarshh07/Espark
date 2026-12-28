@@ -29,14 +29,24 @@ app.add_middleware(
 # Health endpoint
 @app.get("/health")
 def health_check():
+    """Reports the backends actually in use, not the ones we wish were in use."""
+    backends = rag_pipeline.describe()
+    degraded = (
+        backends["embedding_backend"] == "hash-fallback"
+        or backends["vector_store"] == "in-memory-fallback"
+    )
     return {
-        "status": "ok",
+        "status": "degraded" if degraded else "ok",
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
         "model": settings.GEMINI_MODEL,
         "gemini_key_configured": bool(settings.GEMINI_API_KEY),
-        "vector_store": "ChromaDB",
+        "vector_store": backends["vector_store"],
+        "embedding_backend": backends["embedding_backend"],
+        "embedding_dimension": backends["embedding_dimension"],
+        "document_storage": backends["document_storage"],
+        "degraded": degraded,
     }
 
 # Register RAG routes

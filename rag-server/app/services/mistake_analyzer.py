@@ -48,6 +48,8 @@ class MistakeAnalyzer:
             correct_answer=correct_answer,
             topic=topic,
             context_chunks=context_texts,
+            subject=subject or "General",
+            chapter=chapter or "General",
         )
 
         # 3. Attach retrieved citation sources

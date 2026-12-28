@@ -1,9 +1,18 @@
 import os
+
 try:
     from dotenv import load_dotenv
     load_dotenv()
 except Exception:
     pass
+
+
+def _flag(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None or raw == "":
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
 
 try:
     from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,7 +26,7 @@ try:
 
         # Gemini API
         GEMINI_API_KEY: str = ""
-        GEMINI_MODEL: str = "gemini-3.8-flash"
+        GEMINI_MODEL: str = "gemini-flash-latest"
 
         # Service-to-service authentication
         # Shared secret between Node backend and this Python service.
@@ -27,9 +36,15 @@ try:
         # Allowed backend origin for CORS (set to https://espark-backend.onrender.com)
         BACKEND_ORIGIN: str = ""
 
-        # Supabase
+        # Supabase (vector store + document storage)
         SUPABASE_URL: str = ""
         SUPABASE_SERVICE_ROLE_KEY: str = ""
+        STORAGE_BUCKET: str = "study-documents"
+
+        # Local filesystem document storage. Development only: when set, the RAG
+        # service reads uploaded files from this directory instead of Supabase
+        # Storage. Must point at the same directory the Node backend writes to.
+        LOCAL_STORAGE_DIR: str = ""
 
         # Vector Storage
         CHROMA_PATH: str = "./data/chroma"
@@ -37,6 +52,14 @@ try:
 
         # Embedding Model
         EMBEDDING_MODEL_NAME: str = "all-MiniLM-L6-v2"
+
+        # When false (default) a missing chromadb / sentence-transformers install is a
+        # hard startup error instead of a silent downgrade to the hash embedding and an
+        # in-memory chunk list.
+        ALLOW_DEGRADED_FALLBACK: bool = False
+
+        # Largest document the service will index (bytes).
+        MAX_DOCUMENT_BYTES: int = 25 * 1024 * 1024
 
         model_config = SettingsConfigDict(
             env_file=".env",
@@ -56,11 +79,15 @@ except ImportError:
 
         # Gemini API
         GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-        GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+        GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 
         # Supabase
         SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
         SUPABASE_SERVICE_ROLE_KEY: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+        STORAGE_BUCKET: str = os.getenv("STORAGE_BUCKET", "study-documents")
+
+        # Local filesystem document storage (development only)
+        LOCAL_STORAGE_DIR: str = os.getenv("LOCAL_STORAGE_DIR", "")
 
         # Vector Storage
         CHROMA_PATH: str = os.getenv("CHROMA_PATH", "./data/chroma")
@@ -68,6 +95,9 @@ except ImportError:
 
         # Embedding Model
         EMBEDDING_MODEL_NAME: str = os.getenv("EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2")
+
+        ALLOW_DEGRADED_FALLBACK: bool = _flag("ALLOW_DEGRADED_FALLBACK", False)
+        MAX_DOCUMENT_BYTES: int = int(os.getenv("MAX_DOCUMENT_BYTES", str(25 * 1024 * 1024)))
 
         # Service-to-service authentication
         RAG_SERVICE_TOKEN: str = os.getenv("RAG_SERVICE_TOKEN", "")

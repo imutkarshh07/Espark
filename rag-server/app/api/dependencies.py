@@ -16,7 +16,7 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
-def verify_service_token(x_service_token: str = Header(..., alias="x-service-token")) -> None:
+def verify_service_token(x_service_token: str = Header(default="", alias="x-service-token")) -> None:
     """
     FastAPI dependency: validates the shared service token supplied by the
     Node backend.  Raises HTTP 401 immediately if the token is absent,

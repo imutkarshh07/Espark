@@ -44,6 +44,8 @@ class TextChunker:
                     **metadata_base,
                     "page": page_num,
                     "chunk_id": chunk_id,
+                    "chunk_index": chunk_idx,
+                    "word_count": len(chunk_words),
                 }
 
                 chunks.append({

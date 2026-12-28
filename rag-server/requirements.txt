@@ -1,10 +1,25 @@
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-python-multipart>=0.0.9
-python-dotenv>=1.0.0
-pydantic>=2.6.0
-numpy>=1.24.0
-google-genai>=1.47.0
-pypdf>=4.0.0
-httpx>=0.27.0
-pytest>=8.0.0
+# Core API
+# Ranges are the ones this repo is tested against; see docs/SETUP.md.
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+python-multipart>=0.0.9,<1.0
+python-dotenv>=1.0,<2.0
+pydantic>=2.10,<3.0
+pydantic-settings>=2.6,<3.0
+httpx>=0.27,<1.0
+
+# RAG: embeddings + vector store.
+# These are REQUIRED. Without them ingestion and retrieval fail loudly instead
+# of silently falling back to a word-hash embedding and an in-memory chunk list.
+sentence-transformers>=3.0,<7.0
+chromadb>=1.0,<2.0
+numpy>=1.26,<3.0
+
+# Document text extraction
+pypdf>=4.0,<8.0
+
+# Gemini
+google-genai>=1.47,<3.0
+
+# Tests
+pytest>=8.0,<10.0

@@ -12,8 +12,11 @@ class PracticeQuestion(BaseModel):
 class ProcessDocumentRequest(BaseModel):
     user_id: str = Field(min_length=1)
     document_id: str = Field(min_length=1)
-    storage_path: Optional[str] = None
-    file_name: str
+    # Path of the uploaded object inside the storage backend (Supabase Storage
+    # object key, or a path under LOCAL_STORAGE_DIR in development).
+    storage_path: str = Field(min_length=1)
+    file_name: str = Field(min_length=1)
+    mime_type: Optional[str] = None
     subject: Optional[str] = "General"
     chapter: Optional[str] = "General"
 
@@ -23,6 +26,9 @@ class ProcessDocumentResponse(BaseModel):
     document_id: str
     chunks_indexed: int
     pages: int = 1
+    characters: int = 0
+    embedding_backend: Optional[str] = None
+    vector_store: Optional[str] = None
 
 
 class MistakePayload(BaseModel):

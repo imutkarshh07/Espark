@@ -249,11 +249,13 @@ Respond ONLY with valid JSON in this exact structure:
         return all_questions[:requested]
 
     def _get_models_to_try(self) -> List[str]:
+        # Models that the Gemini API currently serves. "gemini-flash-latest"
+        # tracks the newest flash model; the rest are pinned fallbacks.
         models = [
             self.model,
-            "gemini-3.8-flash",
-            "gemini-3.6-flash",
-            "gemini-3.5-flash-lite",
+            "gemini-flash-latest",
+            "gemini-3-flash-preview",
+            "gemini-2.5-flash",
             "gemini-3.1-flash-lite",
         ]
         return list(dict.fromkeys(model for model in models if model))
@@ -354,12 +356,24 @@ Respond ONLY with valid JSON in this exact structure:
         student_answer: str,
         correct_answer: str,
         topic: str,
-        context_chunks: List[str]
+        context_chunks: List[str],
+        subject: str = "General",
+        chapter: str = "General",
     ) -> Dict[str, Any]:
         """
-        Synthesizes mistake diagnosis and generates practice questions based on retrieved study material.
+        Synthesizes a real mistake diagnosis with Gemini.
+
+        There is no template diagnosis: if the provider is not configured or
+        every model fails, this raises GeminiServiceError so the caller can
+        report a failure instead of storing an invented reason.
         """
-        # Formulate structured prompt
+        if self._client is None:
+            raise GeminiServiceError(
+                503,
+                "AI_PROVIDER_NOT_CONFIGURED",
+                "The AI diagnosis service is not configured. Set GEMINI_API_KEY in rag-server/.env",
+            )
+
         context_block = "\n---\n".join(context_chunks) if context_chunks else "No textbook excerpts available."
         prompt = f"""You are an expert diagnostic tutor. A student made an error on an exam question.
 Analyze their mistake, identify the root cause category, and generate 1-2 targeted follow-up practice questions.
@@ -376,8 +390,9 @@ STUDENT'S ANSWER:
 CORRECT ANSWER:
 {correct_answer}
 
-TOPIC:
-{topic}
+SUBJECT: {subject}
+CHAPTER: {chapter}
+TOPIC: {topic}
 
 REQUIREMENTS:
 1. Classify the mistake into exactly ONE category:
@@ -386,8 +401,8 @@ REQUIREMENTS:
    - time_pressure: Left incomplete or answered haphazardly due to lack of time.
    - memory: Forgot a specific formula, fact, date, or constant.
    - calculation: Arithmetic error, sign error, or calculation mistake.
-2. Provide confidence (0.0 to 1.0).
-3. Provide a concise 'reason' for the error.
+2. Provide confidence (0.0 to 1.0) that reflects the evidence in this specific answer.
+3. Provide a concise 'reason' that names the actual error this student made.
 4. Provide a clear 'explanation' contrasting the student's reasoning with the correct reasoning.
 5. Provide a 'recommended_action' for the student.
 6. Generate 1-2 targeted practice questions formatted as multiple choice (question_text, options array, correct_answer, explanation).
@@ -396,7 +411,7 @@ Respond ONLY with valid JSON in this exact structure:
 {{
   "category": "conceptual",
   "confidence": 0.88,
-  "reason": "Brief summary of error",
+  "reason": "Brief summary of the specific error",
   "explanation": "Detailed explanation using study context",
   "recommended_action": "Actionable advice",
   "practice_questions": [
@@ -410,22 +425,49 @@ Respond ONLY with valid JSON in this exact structure:
 }}
 """
 
-        if self._client is not None:
-            for model_name in self._get_models_to_try():
-                try:
-                    response = self._client.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                    )
-                    output_text = response.text if hasattr(response, "text") else str(response)
-                    parsed = self._extract_json(output_text)
-                    if parsed:
-                        return self._validate_response_schema(parsed)
-                except Exception as e:
-                    print(f"[GeminiService] Error with model {model_name} in analyze_mistake: {e}")
+        last_error: Optional[Exception] = None
+        invalid_payload = False
+        for model_name in self._get_models_to_try():
+            try:
+                response = self._client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                )
+                output_text = response.text if hasattr(response, "text") else str(response)
+                parsed = self._extract_json(output_text)
+                if not parsed:
+                    raise ValueError("Gemini diagnosis response was not valid JSON")
+                return self._validate_response_schema(parsed)
+            except GeminiServiceError:
+                raise
+            except Exception as e:
+                last_error = e
+                if isinstance(e, ValueError):
+                    invalid_payload = True
+                logger.warning(
+                    "Gemini diagnosis failed model=%s error=%s",
+                    model_name,
+                    type(e).__name__,
+                )
+                status = self._provider_status(e)
+                if status == 404:
+                    continue
+                if status in {401, 403}:
+                    raise self._provider_error(e) from e
 
-        # High quality fallback diagnosis if Gemini is offline or API key is not configured
-        return self._generate_fallback_diagnosis(question, student_answer, correct_answer, topic)
+        if invalid_payload and self._provider_status(last_error) is None:
+            raise GeminiServiceError(
+                502,
+                "AI_PROVIDER_INVALID_RESPONSE",
+                "The AI diagnosis service returned an incomplete result. Please try again.",
+            )
+        if last_error is not None:
+            raise self._provider_error(last_error) from last_error
+        raise GeminiServiceError(
+            502,
+            "AI_PROVIDER_INVALID_RESPONSE",
+            "The AI diagnosis service returned no usable result. Please try again.",
+        )
 
     def _safe_json_parse(self, s: str) -> Optional[Any]:
         if not s:
@@ -484,53 +526,52 @@ Respond ONLY with valid JSON in this exact structure:
         return None
 
     def _validate_response_schema(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        valid_categories = {"conceptual", "careless", "time_pressure", "memory", "calculation"}
-        category = str(data.get("category", "conceptual")).lower().strip()
-        if category not in valid_categories:
-            category = "conceptual"
+        """Validate a Gemini diagnosis. Missing or invented fields are an error."""
+        if not isinstance(data, dict):
+            raise ValueError("Diagnosis payload is not an object")
 
-        confidence = float(data.get("confidence", 0.80))
+        valid_categories = {"conceptual", "careless", "time_pressure", "memory", "calculation"}
+        category = str(data.get("category", "")).lower().strip()
+        if category not in valid_categories:
+            raise ValueError(f"Unsupported diagnosis category: {category!r}")
+
+        reason = str(data.get("reason") or "").strip()
+        explanation = str(data.get("explanation") or "").strip()
+        recommended_action = str(data.get("recommended_action") or "").strip()
+        if not reason or not explanation or not recommended_action:
+            raise ValueError("Diagnosis is missing reason/explanation/recommended_action")
+
+        try:
+            confidence = float(data.get("confidence"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Diagnosis confidence is not a number") from exc
         confidence = max(0.0, min(1.0, confidence))
+
+        practice_questions = []
+        for item in data.get("practice_questions") or []:
+            if not isinstance(item, dict):
+                continue
+            question_text = str(item.get("question_text") or "").strip()
+            options = [str(o).strip() for o in (item.get("options") or []) if str(o).strip()]
+            correct_answer = str(item.get("correct_answer") or "").strip()
+            if not question_text or len(options) < 2 or not correct_answer:
+                continue
+            if not any(o.lower() == correct_answer.lower() for o in options):
+                continue
+            practice_questions.append({
+                "question_text": question_text,
+                "options": options,
+                "correct_answer": correct_answer,
+                "explanation": str(item.get("explanation") or "").strip() or None,
+            })
 
         return {
             "category": category,
             "confidence": round(confidence, 2),
-            "reason": str(data.get("reason", "Concept gap identified.")),
-            "explanation": str(data.get("explanation", "Review the underlying definitions.")),
-            "recommended_action": str(data.get("recommended_action", "Revisit textbook sections for this topic.")),
-            "practice_questions": data.get("practice_questions", [])
-        }
-
-    def _generate_fallback_diagnosis(
-        self,
-        question: str,
-        student_answer: str,
-        correct_answer: str,
-        topic: str
-    ) -> Dict[str, Any]:
-        # Intelligent heuristic based on answers
-        is_numeric = any(char.isdigit() for char in student_answer) and any(char.isdigit() for char in correct_answer)
-        category = "calculation" if is_numeric else "conceptual"
-
-        return {
-            "category": category,
-            "confidence": 0.85,
-            "reason": f"Discrepancy identified between student response '{student_answer}' and correct answer '{correct_answer}' for {topic}.",
-            "explanation": f"The question evaluated core mastery in {topic}. Review the essential equations and theorems relevant to '{question[:60]}...'",
-            "recommended_action": f"Practice 3 additional problems focusing on {topic} fundamentals.",
-            "practice_questions": [
-                {
-                    "question_text": f"Follow-up Practice on {topic}: Which of the following statements is unconditionally correct?",
-                    "options": [
-                        f"Standard definition of {topic} (Correct)",
-                        "Alternative formulation without boundary condition",
-                        "Common distractor option",
-                        "None of the above"
-                    ],
-                    "correct_answer": f"Standard definition of {topic} (Correct)",
-                    "explanation": f"Solid understanding of {topic} requires recognizing its foundational property."
-                }
-            ]
+            "reason": reason,
+            "explanation": explanation,
+            "recommended_action": recommended_action,
+            "practice_questions": practice_questions[:2],
         }
 
     def solve_doubt(
