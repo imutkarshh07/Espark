@@ -31,6 +31,12 @@ DOUBT_MAX_ATTEMPTS_PER_MODEL = 2
 DOUBT_RETRY_BASE_DELAY_SECONDS = 1.0
 DOUBT_RETRY_MAX_DELAY_SECONDS = 6.0
 DOUBT_TOTAL_BUDGET_SECONDS = 60.0
+# Mistake diagnosis runs inside a 120s Node timeout and has no fallback content
+# of its own, so it may use a longer budget than a doubt but never the whole
+# timeout.
+DIAGNOSIS_RETRY_BASE_DELAY_SECONDS = 1.0
+DIAGNOSIS_RETRY_MAX_DELAY_SECONDS = 5.0
+DIAGNOSIS_TOTAL_BUDGET_SECONDS = 90.0
 RETRYABLE_PROVIDER_STATUSES = {408, 429, 500, 502, 503, 504}
 
 
@@ -554,7 +560,8 @@ Respond ONLY with valid JSON in this exact structure:
 
         last_error: Optional[Exception] = None
         invalid_payload = False
-        for model_name in self._get_models_to_try():
+        budget_started_at = time.monotonic()
+        for model_index, model_name in enumerate(self._get_models_to_try()):
             try:
                 response = self._client.models.generate_content(
                     model=model_name,
@@ -581,6 +588,17 @@ Respond ONLY with valid JSON in this exact structure:
                     continue
                 if status in {401, 403}:
                     raise self._provider_error(e) from e
+                # A busy model is worth one short wait before the next one, and
+                # the whole chain stays inside the Node API's 120s timeout.
+                if self._is_retryable_provider_error(e):
+                    if time.monotonic() - budget_started_at >= DIAGNOSIS_TOTAL_BUDGET_SECONDS:
+                        logger.warning("Gemini diagnosis budget exhausted at model=%s", model_name)
+                        break
+                    delay = min(
+                        DIAGNOSIS_RETRY_BASE_DELAY_SECONDS * (model_index + 1),
+                        DIAGNOSIS_RETRY_MAX_DELAY_SECONDS,
+                    )
+                    time.sleep(delay)
 
         if invalid_payload and self._provider_status(last_error) is None:
             raise GeminiServiceError(

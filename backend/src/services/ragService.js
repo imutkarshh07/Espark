@@ -104,9 +104,15 @@ class RAGService {
         status: upstreamStatus || null,
         code: upstreamCode || null,
       });
+      const retryAfterSeconds = typeof detail === 'object' ? detail.retry_after_seconds : undefined;
       const diagnosisError = new Error(message);
       diagnosisError.statusCode = upstreamStatus === 400 ? 400 : 503;
       diagnosisError.code = upstreamCode || 'AI_DIAGNOSIS_FAILED';
+      if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+        diagnosisError.retryAfterSeconds = Math.round(retryAfterSeconds);
+      } else if (upstreamStatus === 429) {
+        diagnosisError.retryAfterSeconds = 60;
+      }
       throw diagnosisError;
     }
   }

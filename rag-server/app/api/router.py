@@ -58,13 +58,13 @@ def process_document(request: ProcessDocumentRequest):
         logger.warning(
             "[RAGRouter] Ingestion failed for document %s: %s", request.document_id, e
         )
-        raise HTTPException(status_code=getattr(e, "status_code", 422), detail=str(e)) from e
+        raise HTTPException(status_code=getattr(e, "status_code", 422), detail="The document was not found in storage or could not be read. Please upload it again.") from e
     except (VectorStoreError, EmbeddingUnavailableError) as e:
         logger.exception("[RAGRouter] Vector indexing unavailable for document %s", request.document_id)
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise HTTPException(status_code=503, detail="The document service is temporarily unavailable. Please try again.") from e
     except Exception as e:
         logger.exception("[RAGRouter] Document processing failed for %s", request.document_id)
-        raise HTTPException(status_code=500, detail=f"Document processing failed: {e}") from e
+        raise HTTPException(status_code=503, detail="The document could not be processed right now. Please try again.") from e
 
 
 @api_router.delete("/documents/{document_id}")
@@ -74,7 +74,7 @@ def delete_document(document_id: str, user_id: str):
         rag_pipeline.delete_document(user_id=user_id, document_id=document_id)
         return {"status": "deleted", "document_id": document_id}
     except VectorStoreError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise HTTPException(status_code=503, detail="The document service is temporarily unavailable. Please try again.") from e
 
 
 @api_router.post("/analyze-mistake", response_model=MistakeAnalysisResponse)
@@ -98,10 +98,10 @@ def analyze_mistake(request: MistakeAnalysisRequest):
         ) from e
     except VectorStoreError as e:
         logger.exception("[RAGRouter] Vector retrieval failed during mistake analysis")
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise HTTPException(status_code=503, detail="The document service is temporarily unavailable. Please try again.") from e
     except Exception as e:
         logger.exception("[RAGRouter] Mistake analysis failed")
-        raise HTTPException(status_code=500, detail=f"Mistake analysis failed: {str(e)}")
+        raise HTTPException(status_code=503, detail="The diagnosis service could not complete this request. Please try again.")
 
 
 @api_router.post("/generate-questions", response_model=GenerateQuestionsResponse)
@@ -160,7 +160,7 @@ def generate_practice(request: GeneratePracticeRequest):
         ) from e
     except Exception as e:
         logger.exception("[RAGRouter] Practice generation failed")
-        raise HTTPException(status_code=503, detail=f"Practice generation failed: {str(e)}")
+        raise HTTPException(status_code=503, detail="Practice generation could not complete. Please try again.")
 
 
 @api_router.post("/query", response_model=RAGQueryResponse)
@@ -175,7 +175,7 @@ def query_rag(request: RAGQueryRequest):
         )
         return RAGQueryResponse(query=request.query, results=hits)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Query failed: {str(e)}")
+        raise HTTPException(status_code=503, detail="The study material search could not complete. Please try again.")
 
 
 @api_router.post("/ask-doubt", response_model=DoubtSolverResponse)
