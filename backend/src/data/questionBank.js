@@ -774,7 +774,17 @@ const questionBank = {
 
     // If candidate pool is smaller than required, supplement with other genuine questions from the same subject
     if (candidatePool.length < count) {
-      const subjectPool = subjectKey && ALL_POOLS[subjectKey] ? ALL_POOLS[subjectKey] : BIOLOGY_GENETICS_QUESTIONS;
+      // This used to read subjectKey and ALL_POOLS, neither of which exists in
+      // this function, so every fallback to the curated bank threw a
+      // ReferenceError and the request died with a 500 instead of serving
+      // questions. Pick the pool from the subject we already resolved.
+      const subjectPool = s.includes('phys')
+        ? [...PHYSICS_KINEMATICS_QUESTIONS, ...PHYSICS_LAWS_OF_MOTION_QUESTIONS]
+        : s.includes('chem')
+          ? [...CHEMISTRY_QUESTIONS]
+          : s.includes('math')
+            ? [...MATHEMATICS_QUESTIONS]
+            : [...BIOLOGY_GENETICS_QUESTIONS, ...BIOLOGY_CELL_PHYSIOLOGY_QUESTIONS];
       for (const q of subjectPool) {
         if (!candidatePool.some((c) => String(c.text || '').trim().toLowerCase() === String(q.text || '').trim().toLowerCase())) {
           candidatePool.push(q);
