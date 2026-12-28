@@ -10,6 +10,11 @@ const { errorMiddleware, notFoundMiddleware } = require('./middleware/errorMiddl
 
 const app = express();
 
+// Render terminates TLS at its proxy and forwards the real client address in
+// X-Forwarded-For. Without this the rate limiter keys every request on the
+// proxy address, so every student shares one request budget.
+app.set('trust proxy', 1);
+
 // Security headers with Helmet
 app.use(helmet());
 

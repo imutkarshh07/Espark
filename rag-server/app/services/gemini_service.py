@@ -12,6 +12,17 @@ GEMINI_REQUEST_TIMEOUT_MS = 25000
 GEMINI_MAX_ATTEMPTS = 3
 GEMINI_RETRY_BASE_DELAY_SECONDS = 0.5
 GEMINI_RETRY_MAX_DELAY_SECONDS = 2.0
+# Quiz generation is the heaviest call a student can make, and a 429 there used
+# to be answered by instantly trying the next model, which burns the rest of the
+# minute's quota without waiting. One honest backoff per model, inside a total
+# budget the caller can still wait for, is what keeps a 25-question test alive.
+QUIZ_MAX_ATTEMPTS_PER_MODEL = 2
+QUIZ_RETRY_BASE_DELAY_SECONDS = 1.0
+QUIZ_RETRY_MAX_DELAY_SECONDS = 8.0
+QUIZ_RETRY_BUDGET_SECONDS = 45.0
+# The Node API waits 120s for a generated test. Stop trying models before that
+# so the student gets an honest answer instead of a timeout.
+QUIZ_TOTAL_BUDGET_SECONDS = 90.0
 RETRYABLE_PROVIDER_STATUSES = {408, 429, 500, 502, 503, 504}
 
 
@@ -163,20 +174,13 @@ Respond ONLY with valid JSON in this exact structure:
 
             batch_result: List[Dict[str, Any]] = []
             last_error = None
+            budget_started_at = time.monotonic()
             for model_name in self._get_models_to_try():
+                if time.monotonic() - budget_started_at >= QUIZ_TOTAL_BUDGET_SECONDS:
+                    logger.warning("Gemini quiz generation budget exhausted before model=%s", model_name)
+                    break
                 try:
-                    try:
-                        response = self._client.models.generate_content(
-                            model=model_name,
-                            contents=prompt,
-                            config={"response_mime_type": "application/json"}
-                        )
-                    except Exception as json_mode_err:
-                        print(f"[GeminiService] Structured JSON mode note ({json_mode_err}), trying standard generation with {model_name}...")
-                        response = self._client.models.generate_content(
-                            model=model_name,
-                            contents=prompt,
-                        )
+                    response = self._generate_quiz_response(model_name, prompt, budget_started_at)
                     output_text = response.text if hasattr(response, "text") else str(response)
                     parsed = self._extract_json(output_text)
                     raw_questions = None
@@ -237,16 +241,87 @@ Respond ONLY with valid JSON in this exact structure:
                 except Exception as e:
                     last_error = e
                     print(f"[GeminiService] Quiz generation error with model {model_name}: {e}")
-                    import time
-                    time.sleep(1.0)
 
             if len(batch_result) == 0:
-                raise RuntimeError(f"Gemini question generation failed: {last_error}")
+                # Keep the provider's status so the caller can tell a rate limit
+                # apart from a broken request instead of reporting a vague 503.
+                if self._provider_status(last_error) is not None:
+                    raise self._provider_error(last_error) from last_error
+                raise RuntimeError("Gemini question generation failed") from last_error
 
             all_questions.extend(batch_result)
             remaining -= len(batch_result)
 
         return all_questions[:requested]
+
+    def _generate_quiz_response(self, model_name: str, prompt: str, budget_started_at: float):
+        """One model call, with an honest exponential backoff before retrying it.
+
+        A 429 is the provider asking us to slow down; retrying the same model a
+        few seconds later usually succeeds, while hopping to the next model
+        immediately spreads the 429 across every model in the list.
+        """
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                try:
+                    return self._client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config={"response_mime_type": "application/json"},
+                    )
+                except Exception as json_mode_err:
+                    if self._is_retryable_provider_error(json_mode_err):
+                        raise
+                    print(f"[GeminiService] Structured JSON mode note ({json_mode_err}), trying standard generation with {model_name}...")
+                    return self._client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                    )
+            except Exception as error:
+                elapsed = time.monotonic() - budget_started_at
+                retryable = self._is_retryable_provider_error(error)
+                if (
+                    not retryable
+                    or attempt >= QUIZ_MAX_ATTEMPTS_PER_MODEL
+                    or elapsed >= QUIZ_RETRY_BUDGET_SECONDS
+                ):
+                    raise
+                delay = self._quiz_retry_delay_seconds(attempt, error)
+                logger.warning(
+                    "Gemini quiz request retrying model=%s attempt=%s status=%s delay=%.2fs",
+                    model_name,
+                    attempt,
+                    self._provider_status(error),
+                    delay,
+                )
+                time.sleep(delay)
+
+    @staticmethod
+    def _provider_retry_delay(error: Exception) -> Optional[float]:
+        """The provider's own RetryInfo, when it sends one."""
+        for attribute in ("retry_delay", "retryDelay"):
+            value = getattr(error, attribute, None)
+            if value is None:
+                continue
+            if hasattr(value, "total_seconds"):
+                return float(value.total_seconds())
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                continue
+        match = re.search(r"retryDelay[\"'\s:]+([0-9]+(?:\.[0-9]+)?)s", str(error))
+        if match:
+            return float(match.group(1))
+        return None
+
+    def _quiz_retry_delay_seconds(self, attempt: int, error: Exception) -> float:
+        provider_delay = self._provider_retry_delay(error)
+        if provider_delay is not None:
+            return min(max(provider_delay, 0.0), QUIZ_RETRY_MAX_DELAY_SECONDS)
+        base_delay = QUIZ_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
+        return min(base_delay + random.uniform(0, base_delay * 0.4), QUIZ_RETRY_MAX_DELAY_SECONDS)
 
     def _get_models_to_try(self) -> List[str]:
         # Models that the Gemini API currently serves. "gemini-flash-latest"
@@ -278,7 +353,11 @@ Respond ONLY with valid JSON in this exact structure:
                 "The AI service could not process this request. Please check the question or attachment.",
             )
         if status == 429:
-            return GeminiServiceError(503, "AI_PROVIDER_RATE_LIMITED", "The AI service is busy. Please try again shortly.")
+            return GeminiServiceError(
+                429,
+                "AI_PROVIDER_RATE_LIMITED",
+                "ESpark's AI has hit its limit right now. Try again in about a minute.",
+            )
         if status in {401, 403}:
             return GeminiServiceError(503, "AI_PROVIDER_CONFIGURATION", "The AI service is not configured correctly. Please contact support.")
         if status == 404:

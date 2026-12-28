@@ -246,10 +246,20 @@ export default function PracticeConfigScreen() {
       }
     } catch (err: any) {
       console.warn('[Practice] Test generation error:', err);
-      Alert.alert(
-        'Practice Generation Notice',
-        err?.message || 'Could not generate test questions at this time. Please check backend connection and try again.'
-      );
+      const isBusy =
+        err?.status === 429 ||
+        err?.code === 'RATE_LIMIT_EXCEEDED' ||
+        err?.code === 'AI_PROVIDER_RATE_LIMITED';
+      const waitSeconds = Number(err?.retryAfterSeconds || err?.retry_after_seconds || 60);
+      const waitMinutes = Math.max(1, Math.ceil((Number.isFinite(waitSeconds) ? waitSeconds : 60) / 60));
+      const message = isBusy
+        ? `ESpark is busy right now. Try again in about ${waitMinutes} minute${waitMinutes === 1 ? '' : 's'}.`
+        : err?.message || 'ESpark could not build this test. Please try again.';
+
+      Alert.alert('Test not ready', message, [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Try again', onPress: () => { void handleStartPractice(); } },
+      ]);
     } finally {
       setGenerating(false);
     }

@@ -76,6 +76,24 @@ const api = axios.create({
 const PRIMARY_DEMO_TOKEN_KEY = '@study_insights_demo_token';
 const LEGACY_DEMO_TOKEN_KEY = 'espark_demo_token';
 
+// Transient server and provider states: a cold start, a busy AI or a proxy
+// hiccup. One press used to turn any of these into a dead-end dialog, so a
+// generation now waits and asks again instead of giving up on the first no.
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+const MAX_RETRIES = 2;
+const RETRY_BASE_DELAY_MS = 1200;
+const RETRY_MAX_DELAY_MS = 15000;
+
+// Only requests that are safe to repeat are retried. Generating a test is
+// included because the server returns the test it just built for a repeat
+// press instead of paying for a second generation.
+const isRetryableRequest = (config?: { method?: string; url?: string }) => {
+  const method = (config?.method || 'get').toLowerCase();
+  if (method === 'get' || method === 'head' || method === 'options') return true;
+  const url = config?.url || '';
+  return method === 'post' && url.includes('/tests/generate');
+};
+
 // Attach real Supabase access token or explicit demo token
 api.interceptors.request.use(async (config) => {
   try {
@@ -114,7 +132,27 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
+    // 0. Retry a transient failure before turning it into a message
+    const requestConfig: any = error.config || {};
+    if (
+      error.response &&
+      RETRYABLE_STATUSES.has(error.response.status) &&
+      isRetryableRequest(requestConfig) &&
+      (requestConfig.__retryCount || 0) < MAX_RETRIES
+    ) {
+      requestConfig.__retryCount = (requestConfig.__retryCount || 0) + 1;
+      const retryAfterSeconds = Number(error.response.headers?.['retry-after']);
+      const delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+        ? Math.min(retryAfterSeconds * 1000, RETRY_MAX_DELAY_MS)
+        : Math.min(
+            RETRY_BASE_DELAY_MS * 2 ** (requestConfig.__retryCount - 1) + Math.random() * 600,
+            RETRY_MAX_DELAY_MS
+          );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      return api(requestConfig);
+    }
+
     // 1. Server returned a structured HTTP response (4xx or 5xx)
     if (error.response) {
       const status = error.response.status;
@@ -124,6 +162,8 @@ api.interceptors.response.use(
         message: responseData?.message || error.message || 'Server error',
       };
       const isRawAxiosMessage = /^Request failed with status code \d+$/.test(errorData.message || '');
+      const retryAfterSeconds = Number((errorData as any).retry_after_seconds);
+      const waitMinutes = Math.max(1, Math.ceil((Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? retryAfterSeconds : 60) / 60));
       const message = isRawAxiosMessage || !errorData.message
         ? status === 502
           ? 'The AI service gateway is temporarily unavailable. Please try again.'
@@ -132,7 +172,7 @@ api.interceptors.response.use(
             : status === 504
               ? 'The AI service took too long to respond. Please try again.'
               : status === 429
-                ? 'Too many requests. Please wait a moment and try again.'
+                ? `ESpark is busy right now. Try again in about ${waitMinutes} minute${waitMinutes === 1 ? '' : 's'}.`
                 : status === 413
                   ? 'The attachment is too large. Please choose a file smaller than 10 MB.'
                   : status >= 500

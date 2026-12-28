@@ -188,7 +188,7 @@ export const studyService = {
       difficulty: payload.difficulty || 'all',
       count: payload.count || 10,
       durationMinutes: payload.durationMinutes,
-    });
+    }, { timeout: 120000 });
     return res.data;
   },
 

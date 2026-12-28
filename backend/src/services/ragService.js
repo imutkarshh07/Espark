@@ -137,12 +137,46 @@ class RAGService {
           count,
           excluded_questions: excludedQuestions,
         },
-        { timeout: 75000 }
+        { timeout: 120000 }
       );
       return response.data;
     } catch (err) {
-      logger.error('[RAGService] Gemini question generation failed:', err.response?.data || err.message);
-      throw new Error(err.response?.data?.detail || err.message || 'Gemini question generation failed');
+      logger.error('[RAGService] Gemini question generation failed:', {
+        status: err.response?.status || null,
+        code: err.code || null,
+      });
+
+      const upstreamStatus = err.response?.status;
+      const detail = err.response?.data?.detail;
+      const upstreamCode = typeof detail === 'object' ? detail.code : null;
+      const upstreamMessage = typeof detail === 'string' ? detail : detail?.message;
+      const retryAfterSeconds = typeof detail === 'object' ? detail.retry_after_seconds : undefined;
+      const isTimeout = err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT';
+
+      let statusCode = upstreamStatus || 503;
+      let code = upstreamCode || 'AI_GENERATION_FAILED';
+      let message = upstreamMessage;
+
+      if (isTimeout) {
+        statusCode = 504;
+        code = 'AI_PROVIDER_TIMEOUT';
+        message = 'The AI service took too long to build this test. Please try again.';
+      } else if (upstreamStatus === 429) {
+        code = 'AI_PROVIDER_RATE_LIMITED';
+        message = upstreamMessage || "ESpark's AI has hit its limit right now. Try again in about a minute.";
+      } else if (!err.response) {
+        statusCode = 503;
+        code = 'AI_SERVICE_UNAVAILABLE';
+        message = 'The AI service is temporarily unavailable. Please try again.';
+      } else if (!message) {
+        message = 'The AI service could not build this test. Please try again.';
+      }
+
+      const generationError = new Error(message);
+      generationError.statusCode = statusCode;
+      generationError.code = code;
+      if (retryAfterSeconds) generationError.retryAfterSeconds = retryAfterSeconds;
+      throw generationError;
     }
   }
 

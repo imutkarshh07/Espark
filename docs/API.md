@@ -137,6 +137,15 @@ Creates a test with embedded questions.
   }
   ```
 
+#### `POST /api/tests/generate`
+Builds a practice test with the RAG service (Gemini).
+- **Body:** `exam`, `classLevel`, `subject` or `subjects[]`, `chapter` or `chapters{}`, `subtopic`, `difficulty`, `count` (3-150), `durationMinutes`.
+- **Provider calls:** the RAG service asks Gemini for at most 25 questions per call, so a 25-question test is one provider call and a 100-question test is four.
+- **Repeat presses:** a press with the same request within 3 minutes returns the test that was just built (same id) instead of generating again. A press that arrives while a generation is still running joins that generation.
+- **Provider limits:** a Gemini 429 is retried with exponential backoff and jitter before the request fails, and the provider's own wording is never returned to a client.
+- **Rate limited:** `429` with `error.code = "RATE_LIMIT_EXCEEDED"` or `"AI_PROVIDER_RATE_LIMITED"`, a plain sentence, `error.retry_after_seconds` and a `Retry-After` header.
+- **Other failures:** `503`/`504` with a plain sentence. A non-quota failure is never reported as a rate limit.
+
 #### `GET /api/tests/:id`
 Returns test details and its questions.
 

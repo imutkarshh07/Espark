@@ -117,8 +117,23 @@ def generate_questions(request: GenerateQuestionsRequest):
             excluded_questions=request.excluded_questions,
         )
         return GenerateQuestionsResponse(questions=questions)
+    except GeminiServiceError as e:
+        # The provider's own wording never reaches the student: the code and a
+        # plain sentence do, so the app can say how long to wait.
+        logger.warning("[RAGRouter] Quiz generation failed code=%s status=%s", e.code, e.status_code)
+        raise HTTPException(
+            status_code=e.status_code,
+            detail={"code": e.code, "message": e.public_message},
+        ) from e
     except Exception as e:
-        raise HTTPException(status_code=503, detail=f"Gemini question generation failed: {str(e)}")
+        logger.exception("[RAGRouter] Quiz generation failed")
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "AI_GENERATION_FAILED",
+                "message": "The AI service could not build this test. Please try again.",
+            },
+        ) from e
 
 
 @api_router.post("/generate-practice", response_model=GeneratePracticeResponse)

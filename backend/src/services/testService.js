@@ -33,6 +33,50 @@ function shuffleArray(array) {
   return arr;
 }
 
+// A repeated press on Start must not pay for a second Gemini generation: it
+// gets the test that was just built. The window is short so a student who
+// genuinely wants a fresh set still gets one a couple of minutes later.
+const RECENT_GENERATION_TTL_MS = 3 * 60 * 1000;
+const RECENT_GENERATION_MAX_ENTRIES = 200;
+const recentGenerations = new Map(); // key -> { expiresAt, test }
+const inFlightGenerations = new Map(); // key -> Promise<test>
+
+function buildGenerationKey(userId, request) {
+  return JSON.stringify([
+    userId,
+    request.exam,
+    request.classLevel,
+    request.activeSubjects,
+    request.effectiveChapters,
+    request.subtopic || null,
+    request.difficulty,
+    request.validCount,
+  ]);
+}
+
+function readRecentGeneration(key) {
+  const entry = recentGenerations.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    recentGenerations.delete(key);
+    return null;
+  }
+  return entry.test;
+}
+
+function rememberGeneration(key, test) {
+  if (!test || !test.id) return;
+  const now = Date.now();
+  for (const [existingKey, entry] of recentGenerations) {
+    if (entry.expiresAt <= now) recentGenerations.delete(existingKey);
+  }
+  recentGenerations.set(key, { expiresAt: now + RECENT_GENERATION_TTL_MS, test });
+  while (recentGenerations.size > RECENT_GENERATION_MAX_ENTRIES) {
+    const oldestKey = recentGenerations.keys().next().value;
+    recentGenerations.delete(oldestKey);
+  }
+}
+
 class TestService {
   async listTests(userId) {
     return await testRepository.getByUser(userId);
@@ -62,7 +106,47 @@ class TestService {
     );
   }
 
-  async generateTest(
+  async generateTest(userId, request = {}) {
+    const cacheKey = buildGenerationKey(userId, {
+      exam: request.exam || 'NEET',
+      classLevel: request.classLevel || 'Class 12th',
+      activeSubjects: Array.isArray(request.subjects) && request.subjects.length > 0
+        ? request.subjects.map((s) => String(s).trim()).filter(Boolean)
+        : (typeof request.subjects === 'string' && request.subjects.includes(',')
+          ? request.subjects.split(',').map((s) => s.trim()).filter(Boolean)
+          : [request.subject || 'Biology']),
+      effectiveChapters: request.chapters && typeof request.chapters === 'object' ? request.chapters : {},
+      subtopic: request.subtopic,
+      difficulty: request.difficulty || 'all',
+      validCount: Math.max(3, Math.min(150, parseInt(request.count, 10) || 10)),
+    });
+
+    const cached = readRecentGeneration(cacheKey);
+    if (cached) {
+      logger.info(`[TestService] Reusing the practice test generated moments ago for user ${userId}`);
+      return cached;
+    }
+
+    const inFlight = inFlightGenerations.get(cacheKey);
+    if (inFlight) {
+      logger.info(`[TestService] Joining the generation already running for user ${userId}`);
+      return inFlight;
+    }
+
+    const generation = this.generateTestUncached(userId, request)
+      .then((test) => {
+        rememberGeneration(cacheKey, test);
+        return test;
+      })
+      .finally(() => {
+        inFlightGenerations.delete(cacheKey);
+      });
+
+    inFlightGenerations.set(cacheKey, generation);
+    return generation;
+  }
+
+  async generateTestUncached(
     userId,
     {
       exam = 'NEET',
