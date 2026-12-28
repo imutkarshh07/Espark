@@ -24,6 +24,7 @@ from app.embeddings.generator import EmbeddingUnavailableError
 from app.storage.document_store import StorageError
 from app.services.mistake_analyzer import MistakeAnalyzer
 from app.services.gemini_service import GeminiService, GeminiServiceError
+from app.services.grounded_answer import build_grounded_answer
 
 api_router = APIRouter(prefix="/rag", tags=["RAG Microservice"], dependencies=[Depends(verify_service_token)])
 logger = logging.getLogger(__name__)
@@ -184,15 +185,29 @@ def ask_doubt(request: DoubtSolverRequest):
         if not effective_query:
             effective_query = "Please examine the attached question, diagram, or problem closely and provide a complete step-by-step academic solution."
 
-        # 1. Retrieve relevant chunks from vector store
-        hits = rag_pipeline.retrieve(
-            user_id=request.user_id,
-            query=effective_query,
-            top_k=4,
-            subject=request.subject if request.subject not in {"General", "Auto-Detect"} else None,
-            chapter=request.chapter if request.chapter != "General" else None,
-        )
+        # 1. Retrieve relevant chunks from vector store. A retrieval failure
+        # (an embedding provider blip) must not sink the whole doubt: log it and
+        # let the model answer without study context.
+        try:
+            hits = rag_pipeline.retrieve(
+                user_id=request.user_id,
+                query=effective_query,
+                top_k=4,
+                subject=request.subject if request.subject not in {"General", "Auto-Detect"} else None,
+                chapter=request.chapter if request.chapter != "General" else None,
+            )
+        except Exception as retrieval_error:
+            logger.warning(
+                "[RAGRouter] Doubt retrieval failed (%s); answering without study context",
+                type(retrieval_error).__name__,
+            )
+            hits = []
         context_chunks = [h.get("text", "") for h in hits if h.get("text")]
+        logger.info(
+            "[RAGRouter] Doubt retrieval hits=%s user=%s",
+            len(context_chunks),
+            request.user_id,
+        )
         
         # 2. Extract uploaded file content if provided
         file_text = None
@@ -238,16 +253,32 @@ def ask_doubt(request: DoubtSolverRequest):
             except Exception as pdf_err:
                 print(f"[RAGRouter] Note: Direct PDF text extraction error: {pdf_err}")
 
-        # 3. Synthesize answer with Gemini
-        solution = gemini_service.solve_doubt(
-            query=effective_query,
-            subject=request.subject or "General",
-            chapter=request.chapter or "General",
-            context_chunks=context_chunks,
-            file_context=file_text,
-            file_bytes=file_bytes,
-            file_mime_type=file_mime_type,
-        )
+        # 3. Synthesize answer with Gemini. If every model is busy, answer from
+        # the passages we retrieved rather than showing the student a red
+        # banner: a sourced quote beats no answer. With nothing retrieved there
+        # is nothing honest to quote, so the provider error stands.
+        try:
+            solution = gemini_service.solve_doubt(
+                query=effective_query,
+                subject=request.subject or "General",
+                chapter=request.chapter or "General",
+                context_chunks=context_chunks,
+                file_context=file_text,
+                file_bytes=file_bytes,
+                file_mime_type=file_mime_type,
+            )
+            answer_source = "ai"
+        except GeminiServiceError as provider_error:
+            grounded = build_grounded_answer(effective_query, context_chunks)
+            if grounded is None:
+                raise
+            logger.warning(
+                "[RAGRouter] Doubt answered from %s indexed passage(s) after provider failure code=%s",
+                len(context_chunks),
+                provider_error.code,
+            )
+            solution = grounded
+            answer_source = "indexed_passages"
 
         sources = []
         for h in hits:
@@ -267,12 +298,14 @@ def ask_doubt(request: DoubtSolverRequest):
             key_takeaways=solution.get("key_takeaways", []),
             suggested_followups=solution.get("suggested_followups", []),
             confidence=solution.get("confidence", 0.90),
+            answer_source=answer_source,
         )
     except GeminiServiceError as e:
-        raise HTTPException(
-            status_code=e.status_code,
-            detail={"code": e.code, "message": e.public_message},
-        ) from e
+        detail = {"code": e.code, "message": e.public_message}
+        if e.code == "AI_PROVIDER_RATE_LIMITED":
+            # Tell the student how long to wait instead of leaving them guessing.
+            detail["retry_after_seconds"] = 60
+        raise HTTPException(status_code=e.status_code, detail=detail) from e
     except HTTPException:
         raise
     except Exception as e:

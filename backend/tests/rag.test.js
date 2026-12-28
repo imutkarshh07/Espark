@@ -59,7 +59,7 @@ describe('AI doubt upstream errors', () => {
     });
   });
 
-  it('maps AI provider rate limits to a retryable service error', async () => {
+  it('maps AI provider rate limits to a retryable service error with a wait time', async () => {
     jest.spyOn(ragService.client, 'post').mockRejectedValue({
       response: { status: 429, data: {} },
     });
@@ -70,7 +70,46 @@ describe('AI doubt upstream errors', () => {
     })).rejects.toMatchObject({
       statusCode: 503,
       code: 'AI_PROVIDER_RATE_LIMITED',
-      message: 'The AI service is busy. Please try again shortly.',
+      message: 'The AI service is busy. Try again in about 1 minute.',
+      retryAfterSeconds: 60,
     });
+  });
+
+  it('passes the provider wait time through when the AI service sends one', async () => {
+    jest.spyOn(ragService.client, 'post').mockRejectedValue({
+      response: {
+        status: 429,
+        data: { detail: { code: 'AI_PROVIDER_RATE_LIMITED', retry_after_seconds: 180 } },
+      },
+    });
+
+    await expect(ragService.askDoubt({
+      userId: 'student-1',
+      query: 'Explain osmosis',
+    })).rejects.toMatchObject({
+      statusCode: 503,
+      code: 'AI_PROVIDER_RATE_LIMITED',
+      message: 'The AI service is busy. Try again in about 3 minutes.',
+      retryAfterSeconds: 180,
+    });
+  });
+
+  it('treats an unavailable provider as busy so the student gets a wait time', async () => {
+    jest.spyOn(ragService.client, 'post').mockRejectedValue({
+      response: {
+        status: 503,
+        data: { detail: { code: 'AI_PROVIDER_UNAVAILABLE', message: 'provider wording that must not leak' } },
+      },
+    });
+
+    const failure = await ragService.askDoubt({
+      userId: 'student-1',
+      query: 'Explain osmosis',
+    }).catch((err) => err);
+
+    expect(failure.statusCode).toBe(503);
+    expect(failure.code).toBe('AI_PROVIDER_UNAVAILABLE');
+    expect(failure.message).toBe('The AI service is busy. Try again in about 1 minute.');
+    expect(failure.message).not.toContain('provider wording');
   });
 });

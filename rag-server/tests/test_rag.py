@@ -341,3 +341,160 @@ def test_ask_doubt_returns_provider_configuration_error(monkeypatch):
 
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "AI_PROVIDER_NOT_CONFIGURED"
+
+
+class FakeProviderError(Exception):
+    """Stands in for a google.genai ClientError with an HTTP status."""
+
+    def __init__(self, status):
+        super().__init__(f"provider status {status}")
+        self.code = status
+
+
+def test_doubt_walks_the_model_fallback_list_when_a_model_is_busy(monkeypatch):
+    service = GeminiService(api_key="test-key", model="gemini-3.8-flash")
+    calls = []
+
+    class FakeModels:
+        def generate_content(self, model, contents):
+            calls.append(model)
+            if model in {"gemini-3.8-flash", "gemini-flash-latest"}:
+                raise FakeProviderError(429)
+            return f"answer from {model}"
+
+    class FakeClient:
+        models = FakeModels()
+
+    service._client = FakeClient()
+    monkeypatch.setattr("app.services.gemini_service.time.sleep", lambda *_: None)
+
+    assert service._generate_doubt_content(["Explain osmosis"]) == "answer from gemini-3-flash-preview"
+    # Each busy model gets its own attempts before the next one is tried, so a
+    # single busy model can no longer fail the whole doubt.
+    assert calls == [
+        "gemini-3.8-flash",
+        "gemini-3.8-flash",
+        "gemini-flash-latest",
+        "gemini-flash-latest",
+        "gemini-3-flash-preview",
+    ]
+
+
+def test_doubt_raises_rate_limited_when_every_model_is_busy(monkeypatch):
+    service = GeminiService(api_key="test-key", model="gemini-3.8-flash")
+
+    class FakeModels:
+        def generate_content(self, model, contents):
+            raise FakeProviderError(429)
+
+    class FakeClient:
+        models = FakeModels()
+
+    service._client = FakeClient()
+    monkeypatch.setattr("app.services.gemini_service.time.sleep", lambda *_: None)
+
+    with pytest.raises(GeminiServiceError) as error:
+        service._generate_doubt_content(["Explain osmosis"])
+    assert error.value.code == "AI_PROVIDER_RATE_LIMITED"
+
+
+def test_doubt_skips_a_retired_model_without_spending_attempts(monkeypatch):
+    service = GeminiService(api_key="test-key", model="gemini-2.5-flash")
+    calls = []
+
+    class FakeModels:
+        def generate_content(self, model, contents):
+            calls.append(model)
+            if model == "gemini-2.5-flash":
+                raise FakeProviderError(404)
+            return "answer"
+
+    class FakeClient:
+        models = FakeModels()
+
+    service._client = FakeClient()
+    monkeypatch.setattr("app.services.gemini_service.time.sleep", lambda *_: None)
+
+    assert service._generate_doubt_content(["Explain osmosis"]) == "answer"
+    assert calls == ["gemini-2.5-flash", "gemini-flash-latest"]
+
+
+def test_grounded_answer_is_none_without_passages():
+    from app.services.grounded_answer import build_grounded_answer
+
+    assert build_grounded_answer("Define osmosis", []) is None
+    assert build_grounded_answer("Define osmosis", ["too short"]) is None
+
+
+def test_grounded_answer_quotes_retrieved_passages():
+    from app.services.grounded_answer import build_grounded_answer
+
+    passage = (
+        "Osmosis is the spontaneous net movement of solvent molecules through a "
+        "selectively permeable membrane into a region of higher solute concentration."
+    )
+    answer = build_grounded_answer("Define osmosis", [passage])
+    assert answer is not None
+    assert passage in answer["answer"]
+    assert "quoted excerpts" in answer["answer"]
+    assert answer["confidence"] < 0.9
+
+
+def test_ask_doubt_answers_from_indexed_passages_when_every_model_is_busy(monkeypatch):
+    passage = (
+        "Osmosis is the spontaneous net movement of solvent molecules through a "
+        "selectively permeable membrane into a region of higher solute concentration."
+    )
+    hits = [
+        {
+            "text": passage,
+            "metadata": {"document_id": "doc-1", "file_name": "NCERT Biology.pdf", "page": 12},
+            "score": 0.91,
+        }
+    ]
+    monkeypatch.setattr(rag_router.rag_pipeline, "retrieve", lambda **kwargs: hits)
+
+    def raise_busy(**kwargs):
+        raise GeminiServiceError(429, "AI_PROVIDER_RATE_LIMITED", "The AI service is busy.")
+
+    monkeypatch.setattr(rag_router.gemini_service, "solve_doubt", raise_busy)
+
+    response = client.post("/rag/ask-doubt", json={"user_id": "student-1", "query": "Define osmosis"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer_source"] == "indexed_passages"
+    assert passage in body["answer"]
+    assert body["sources"][0]["file_name"] == "NCERT Biology.pdf"
+
+
+def test_ask_doubt_keeps_the_error_when_nothing_was_retrieved(monkeypatch):
+    monkeypatch.setattr(rag_router.rag_pipeline, "retrieve", lambda **kwargs: [])
+
+    def raise_unavailable(**kwargs):
+        raise GeminiServiceError(503, "AI_PROVIDER_UNAVAILABLE", "The AI service is temporarily unavailable.")
+
+    monkeypatch.setattr(rag_router.gemini_service, "solve_doubt", raise_unavailable)
+
+    response = client.post("/rag/ask-doubt", json={"user_id": "student-1", "query": "Define osmosis"})
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "AI_PROVIDER_UNAVAILABLE"
+
+
+def test_ask_doubt_still_answers_when_retrieval_fails(monkeypatch):
+    def fail_retrieval(**kwargs):
+        raise RuntimeError("embedding provider is down")
+
+    monkeypatch.setattr(rag_router.rag_pipeline, "retrieve", fail_retrieval)
+    monkeypatch.setattr(
+        rag_router.gemini_service,
+        "solve_doubt",
+        lambda **kwargs: {"answer": "Answer without study context.", "key_takeaways": [], "suggested_followups": [], "confidence": 0.9},
+    )
+
+    response = client.post("/rag/ask-doubt", json={"user_id": "student-1", "query": "Define osmosis"})
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Answer without study context."
+    assert response.json()["answer_source"] == "ai"

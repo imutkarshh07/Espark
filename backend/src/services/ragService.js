@@ -235,18 +235,29 @@ class RAGService {
       const upstreamStatus = err.response?.status;
       const upstreamDetail = err.response?.data?.detail;
       const upstreamCode = typeof upstreamDetail === 'object' ? upstreamDetail.code : null;
+      const upstreamRetryAfter = typeof upstreamDetail === 'object' ? upstreamDetail.retry_after_seconds : undefined;
       const isTimeout = err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT';
       const isUnavailable = !err.response || upstreamStatus === 502 || upstreamStatus === 503;
-      const statusCode = isTimeout ? 504 : upstreamStatus === 429 ? 503 : upstreamStatus || 503;
+      const isBusy = upstreamStatus === 429
+        || upstreamCode === 'AI_PROVIDER_RATE_LIMITED'
+        || upstreamCode === 'AI_PROVIDER_UNAVAILABLE';
+      // The student is told how long to wait, never the provider's own wording.
+      const retryAfterSeconds = Number.isFinite(upstreamRetryAfter) && upstreamRetryAfter > 0
+        ? Math.round(upstreamRetryAfter)
+        : 60;
+      const waitMinutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+      const busyMessage = `The AI service is busy. Try again in about ${waitMinutes} minute${waitMinutes === 1 ? '' : 's'}.`;
+
+      const statusCode = isTimeout ? 504 : isBusy ? 503 : upstreamStatus || 503;
       const code = isTimeout
         ? 'AI_PROVIDER_TIMEOUT'
-        : upstreamCode || (upstreamStatus === 429
+        : upstreamCode || (isBusy
           ? 'AI_PROVIDER_RATE_LIMITED'
           : isUnavailable ? 'AI_SERVICE_UNAVAILABLE' : 'AI_PROVIDER_ERROR');
       const message = isTimeout
         ? 'The AI service took too long to respond. Please try again.'
-        : upstreamStatus === 429
-          ? 'The AI service is busy. Please try again shortly.'
+        : isBusy
+          ? busyMessage
         : upstreamCode && typeof upstreamDetail.message === 'string'
           ? upstreamDetail.message
           : upstreamStatus === 502
@@ -265,6 +276,7 @@ class RAGService {
       const customErr = new Error(message);
       customErr.statusCode = statusCode;
       customErr.code = code;
+      if (isBusy || isTimeout) customErr.retryAfterSeconds = retryAfterSeconds;
       throw customErr;
     }
   }

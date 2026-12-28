@@ -13,7 +13,7 @@ const successResponse = (res, data, statusCode = 200, message = null) => {
   return res.status(statusCode).json(payload);
 };
 
-const errorResponse = (res, message, code = 'INTERNAL_ERROR', statusCode = 500, details = null) => {
+const errorResponse = (res, message, code = 'INTERNAL_ERROR', statusCode = 500, details = null, retryAfterSeconds = null) => {
   const payload = {
     success: false,
     error: {
@@ -23,6 +23,9 @@ const errorResponse = (res, message, code = 'INTERNAL_ERROR', statusCode = 500, 
   };
   if (details) {
     payload.error.details = details;
+  }
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    payload.error.retry_after_seconds = Math.round(retryAfterSeconds);
   }
   return res.status(statusCode).json(payload);
 };

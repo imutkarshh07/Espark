@@ -34,7 +34,14 @@ const errorMiddleware = (err, req, res, next) => {
     ? 'An unexpected error occurred. Please try again later.'
     : message;
 
-  return errorResponse(res, safeMessage, code, statusCode);
+  // A busy AI says how long to wait, in a header and in the body, so the client
+  // can tell the student instead of leaving them to guess.
+  const retryAfterSeconds = err.retryAfterSeconds;
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    res.set('Retry-After', String(Math.round(retryAfterSeconds)));
+  }
+
+  return errorResponse(res, safeMessage, code, statusCode, null, retryAfterSeconds);
 };
 
 // 404 Route Not Found Middleware

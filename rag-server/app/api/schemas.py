@@ -141,3 +141,6 @@ class DoubtSolverResponse(BaseModel):
     key_takeaways: List[str] = Field(default_factory=list)
     suggested_followups: List[str] = Field(default_factory=list)
     confidence: float = 0.90
+    # "ai" for a written answer, "indexed_passages" when the answer is quoted
+    # from retrieved material because every model was busy.
+    answer_source: str = "ai"

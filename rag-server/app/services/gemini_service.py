@@ -23,6 +23,14 @@ QUIZ_RETRY_BUDGET_SECONDS = 45.0
 # The Node API waits 120s for a generated test. Stop trying models before that
 # so the student gets an honest answer instead of a timeout.
 QUIZ_TOTAL_BUDGET_SECONDS = 90.0
+# Doubt solving is interactive: the student is watching the screen and the Node
+# API gives up after 110s. Two attempts per model is enough to ride out a blip,
+# and moving on to the next model is what actually gets an answer when the
+# primary model is overloaded.
+DOUBT_MAX_ATTEMPTS_PER_MODEL = 2
+DOUBT_RETRY_BASE_DELAY_SECONDS = 1.0
+DOUBT_RETRY_MAX_DELAY_SECONDS = 6.0
+DOUBT_TOTAL_BUDGET_SECONDS = 60.0
 RETRYABLE_PROVIDER_STATUSES = {408, 429, 500, 502, 503, 504}
 
 
@@ -326,12 +334,15 @@ Respond ONLY with valid JSON in this exact structure:
     def _get_models_to_try(self) -> List[str]:
         # Models that the Gemini API currently serves. "gemini-flash-latest"
         # tracks the newest flash model; the rest are pinned fallbacks.
+        # gemini-2.5-flash was dropped: the provider now answers 404 for it on
+        # newer keys, so it only ever cost a round trip.
         models = [
             self.model,
             "gemini-flash-latest",
             "gemini-3-flash-preview",
-            "gemini-2.5-flash",
+            "gemini-3.5-flash",
             "gemini-3.1-flash-lite",
+            "gemini-flash-lite-latest",
         ]
         return list(dict.fromkeys(model for model in models if model))
 
@@ -378,10 +389,28 @@ Respond ONLY with valid JSON in this exact structure:
             marker in error_name for marker in ("timeout", "network", "connection")
         )
 
+    def _doubt_retry_delay_seconds(self, attempt: int, error: Exception) -> float:
+        provider_delay = self._provider_retry_delay(error)
+        if provider_delay is not None:
+            return min(max(provider_delay, 0.0), DOUBT_RETRY_MAX_DELAY_SECONDS)
+        base_delay = DOUBT_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
+        return min(base_delay + random.uniform(0, base_delay * 0.4), DOUBT_RETRY_MAX_DELAY_SECONDS)
+
     def _generate_doubt_content(self, contents: List[Any]) -> Any:
-        last_model_error = None
+        """Answer with the first model that will take the request.
+
+        A 429 or 503 means this model is busy, not that the AI is down, so the
+        right move is to wait a little and then try the next model in the
+        fallback list. Before this, the first model's attempts were retried
+        until they ran out and then the error was raised, so one 429 on the
+        primary model failed the doubt even when another model would have
+        answered it.
+        """
+        budget_started_at = time.monotonic()
+        last_error: Optional[Exception] = None
+
         for model_name in self._get_models_to_try():
-            for attempt in range(1, GEMINI_MAX_ATTEMPTS + 1):
+            for attempt in range(1, DOUBT_MAX_ATTEMPTS_PER_MODEL + 1):
                 started_at = time.monotonic()
                 try:
                     response = self._client.models.generate_content(
@@ -401,6 +430,7 @@ Respond ONLY with valid JSON in this exact structure:
                     status = self._provider_status(error)
                     category = self._provider_error(error).code
                     retryable = self._is_retryable_provider_error(error)
+                    last_error = error
                     logger.warning(
                         "Gemini doubt request failed model=%s attempt=%s status=%s category=%s latency_ms=%s retryable=%s",
                         model_name,
@@ -411,21 +441,39 @@ Respond ONLY with valid JSON in this exact structure:
                         retryable,
                     )
                     if status == 404:
-                        last_model_error = error
-                        logger.info("Gemini model unavailable; moving to the next fallback after model=%s", model_name)
+                        logger.info("Gemini model unavailable; trying the next fallback after model=%s", model_name)
                         break
-                    if not retryable or attempt == GEMINI_MAX_ATTEMPTS:
+                    if not retryable:
                         raise self._provider_error(error) from error
+                    if attempt >= DOUBT_MAX_ATTEMPTS_PER_MODEL:
+                        logger.warning(
+                            "Gemini doubt model=%s gave up after %s attempts; trying the next model",
+                            model_name,
+                            attempt,
+                        )
+                        break
 
-                    delay = min(
-                        GEMINI_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1)),
-                        GEMINI_RETRY_MAX_DELAY_SECONDS,
-                    )
-                    time.sleep(delay + random.uniform(0, delay * 0.2))
+                    delay = self._doubt_retry_delay_seconds(attempt, error)
+                    if time.monotonic() - budget_started_at + delay >= DOUBT_TOTAL_BUDGET_SECONDS:
+                        logger.warning(
+                            "Gemini doubt budget exhausted after model=%s attempt=%s",
+                            model_name,
+                            attempt,
+                        )
+                        raise self._provider_error(error) from error
+                    time.sleep(delay)
 
-        if last_model_error is not None:
-            raise self._provider_error(last_model_error) from last_model_error
-        raise RuntimeError("Gemini doubt generation completed without a response or provider error")
+            if time.monotonic() - budget_started_at >= DOUBT_TOTAL_BUDGET_SECONDS:
+                logger.warning("Gemini doubt budget exhausted before model=%s", model_name)
+                break
+
+        if last_error is not None:
+            raise self._provider_error(last_error) from last_error
+        raise GeminiServiceError(
+            503,
+            "AI_PROVIDER_UNAVAILABLE",
+            "The AI service is temporarily unavailable. Please try again.",
+        )
 
 
 

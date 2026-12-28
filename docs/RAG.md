@@ -49,6 +49,19 @@ POST /rag/analyze-mistake
 
 There is no template diagnosis. If Gemini is unconfigured or fails on every model, the endpoint returns `503` with a code (`AI_PROVIDER_NOT_CONFIGURED`, `AI_PROVIDER_RATE_LIMITED`, `AI_PROVIDER_INVALID_RESPONSE`, ...). The backend records `diagnosis_status = 'failed'` with the error and no reason.
 
+## Doubt solving
+
+```
+POST /rag/ask-doubt
+  ├─ retrieve top-k chunks for the student (user_id scoped, optional subject/chapter)
+  ├─ Gemini: answer, key takeaways, follow-up questions (attachment as image or extracted PDF text)
+  └─ if every model stays busy: answer with the retrieved passages, quoted, and their citations
+```
+
+Each model in the fallback list gets two attempts with exponential backoff and jitter, then the next model is tried; the chain stops inside a 60s budget, below the Node API's 110s timeout. A model that answers `404` (retired for newer keys) is skipped without spending an attempt.
+
+When every model is busy and retrieval found material, the answer is those passages quoted with `answer_source = "indexed_passages"` and the same source citations a generated answer gets. Nothing is invented: with no retrieved passage the endpoint returns the provider error (`AI_PROVIDER_RATE_LIMITED`, `AI_PROVIDER_UNAVAILABLE`, ...) with a wait time instead. A retrieval failure is logged and the doubt is answered without study context.
+
 ## Health
 
 `GET /health` reports `status` (`ok`/`degraded`), `model`, `vector_store`, `embedding_backend`, `embedding_dimension`, `document_storage` and `gemini_key_configured`. It describes the backends actually in use.

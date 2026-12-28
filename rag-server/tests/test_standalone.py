@@ -7,6 +7,7 @@ from app.core.vector_store import ChromaVectorStore
 from app.rag.chunker import TextChunker
 from app.rag.document_loader import DocumentReadError, PDFDocumentLoader
 from app.rag.pipeline import IngestionError, RAGPipeline
+from app.services import gemini_service as gemini_service_module
 from app.services.gemini_service import GeminiService, GeminiServiceError
 
 
@@ -345,8 +346,9 @@ class TestRAGMicroservice(unittest.TestCase):
                 "gemini-test-configured",
                 "gemini-flash-latest",
                 "gemini-3-flash-preview",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash",
                 "gemini-3.1-flash-lite",
+                "gemini-flash-lite-latest",
             ],
         )
         self.assertEqual(
@@ -354,10 +356,13 @@ class TestRAGMicroservice(unittest.TestCase):
             [
                 "gemini-flash-latest",
                 "gemini-3-flash-preview",
-                "gemini-2.5-flash",
+                "gemini-3.5-flash",
                 "gemini-3.1-flash-lite",
+                "gemini-flash-lite-latest",
             ],
         )
+        # The provider now answers 404 for this one on newer keys.
+        self.assertNotIn("gemini-2.5-flash", service._get_models_to_try())
 
     def test_doubt_switches_models_on_not_found_without_retrying_missing_model(self):
         service = GeminiService(model="gemini-test-missing")
@@ -479,21 +484,23 @@ class TestRAGMicroservice(unittest.TestCase):
         self.assertEqual(service._client.models.calls, 1)
         sleep.assert_not_called()
 
-    def test_doubt_stops_after_maximum_transient_attempts(self):
+    def test_doubt_tries_every_model_before_giving_up(self):
         service = GeminiService()
 
         class ProviderError(Exception):
             code = 503
 
         class FakeModels:
-            calls = 0
+            def __init__(self):
+                self.models_tried = []
 
             def generate_content(self, model, contents):
-                self.calls += 1
+                self.models_tried.append(model)
                 raise ProviderError("temporarily unavailable")
 
         class FakeClient:
-            models = FakeModels()
+            def __init__(self):
+                self.models = FakeModels()
 
         service._client = FakeClient()
         with patch("app.services.gemini_service.time.sleep"):
@@ -502,7 +509,17 @@ class TestRAGMicroservice(unittest.TestCase):
 
         self.assertEqual(raised.exception.status_code, 503)
         self.assertEqual(raised.exception.code, "AI_PROVIDER_UNAVAILABLE")
-        self.assertEqual(service._client.models.calls, 3)
+        # One busy model must not fail the doubt: every fallback is tried, each
+        # with its own attempts.
+        expected_models = service._get_models_to_try()
+        self.assertEqual(
+            sorted(set(service._client.models.models_tried)),
+            sorted(set(expected_models)),
+        )
+        self.assertEqual(
+            len(service._client.models.models_tried),
+            len(expected_models) * gemini_service_module.DOUBT_MAX_ATTEMPTS_PER_MODEL,
+        )
 
     def test_doubt_retries_rate_limit_and_maps_exhaustion(self):
         service = GeminiService()
@@ -511,23 +528,30 @@ class TestRAGMicroservice(unittest.TestCase):
             code = 429
 
         class FakeModels:
-            calls = 0
+            def __init__(self):
+                self.calls = 0
 
             def generate_content(self, model, contents):
                 self.calls += 1
                 raise ProviderError("rate limited")
 
         class FakeClient:
-            models = FakeModels()
+            def __init__(self):
+                self.models = FakeModels()
 
         service._client = FakeClient()
         with patch("app.services.gemini_service.time.sleep"):
             with self.assertRaises(GeminiServiceError) as raised:
                 service._generate_doubt_content(["question"])
 
-        self.assertEqual(raised.exception.status_code, 503)
+        # A rate limit stays a 429 with its own code so the client can show a
+        # wait time; the Node API turns it into a plain busy sentence.
+        self.assertEqual(raised.exception.status_code, 429)
         self.assertEqual(raised.exception.code, "AI_PROVIDER_RATE_LIMITED")
-        self.assertEqual(service._client.models.calls, 3)
+        self.assertEqual(
+            service._client.models.calls,
+            len(service._get_models_to_try()) * gemini_service_module.DOUBT_MAX_ATTEMPTS_PER_MODEL,
+        )
 
     def test_doubt_maps_upstream_gateway_timeout(self):
         service = GeminiService()
