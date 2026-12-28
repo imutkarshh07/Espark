@@ -56,215 +56,6 @@ interface QuestionMistakeData {
   }[];
 }
 
-const MISTAKES_DATA: QuestionMistakeData[] = [
-  {
-    id: 'q3',
-    qNum: 3,
-    totalQ: 25,
-    subject: 'Genetics',
-    topic: 'Mendelian Genetics',
-    category: 'Conceptual',
-    categoryColor: '#be543c',
-    examLevel: 'NEET / AP Bio Level',
-    headline: 'Terminology Inversion (Phenotype vs Genotype)',
-    patternBody:
-      'Phenotype refers exclusively to observable structural, physiological, or functional traits, whereas Genotype is the inherited allelic code. This was a classic terminology inversion under rapid reading.',
-    selectedOption: 'Option B: "Phenotype represents the nucleotide sequence and allelic combination."',
-    selectedReason: 'Confused the Greek root "phainein" (to appear/show) with genetic code sequence.',
-    correctOption: 'Option D: "Phenotype is observable physical manifestation produced by genotype & environment."',
-    correctReason: 'Correctly recognizes outward physical traits as phenotype.',
-    insights: [
-      {
-        id: 'i1',
-        num: 1,
-        title: 'The Core Concept',
-        subtitle: 'Allelic blueprint vs expressed physical reality',
-        badgeBg: Theme.colors.secondaryFixed,
-        badgeText: Theme.colors.onSecondaryFixedVariant,
-        content:
-          'Genotype is the heritable genetic makeup (e.g., Bb or BB) located inside chromosomes. Phenotype is the outward expression resulting from both that genotype and environmental influences (e.g., purple petals vs white petals, enzyme activity rates). Remember: "P" for Physical/Phenotype, "G" for Gene/Genotype.',
-      },
-      {
-        id: 'i2',
-        num: 2,
-        title: 'Why This Matters in Exams',
-        subtitle: 'Appears in 18% of genetics test questions',
-        badgeBg: Theme.colors.tertiaryFixed,
-        badgeText: Theme.colors.onTertiaryFixedVariant,
-        content:
-          'This distinction appears in 18% of genetics test questions. Confusing the two causes cascade mistakes when computing Monohybrid phenotypic (3:1) vs genotypic (1:2:1) ratios and Dihybrid cross test results (9:3:3:1).',
-      },
-      {
-        id: 'i3',
-        num: 3,
-        title: 'AI Tutor Strategy',
-        subtitle: 'Targeted spaced repetition plan',
-        badgeBg: Theme.colors.primaryFixed,
-        badgeText: Theme.colors.onPrimaryFixedVariant,
-        content:
-          'Solve 3 quick targeted drills right now. Spacing this repetition within 15 minutes cements the distinction before your next full mock exam. Look for the trigger words: "observable", "expressed", or "structural".',
-      },
-    ],
-    drills: [
-      {
-        id: 'd1',
-        title: 'Genotype ratios in F2 generation',
-        diff: 'Easy',
-        time: '2 mins',
-        icon: 'format-list-numbered',
-        bgColor: Theme.colors.secondaryContainer,
-        iconColor: Theme.colors.secondary,
-      },
-      {
-        id: 'd2',
-        title: 'Monohybrid vs Dihybrid cross test',
-        diff: 'Medium',
-        time: '3 mins',
-        icon: 'compare',
-        bgColor: Theme.colors.primaryFixed,
-        iconColor: Theme.colors.primary,
-      },
-    ],
-  },
-  {
-    id: 'q7',
-    qNum: 7,
-    totalQ: 25,
-    subject: 'Cell Biology',
-    topic: 'Meiosis & Mitosis',
-    category: 'Careless',
-    categoryColor: '#34675f',
-    examLevel: 'NEET / Medical Prep',
-    headline: 'Centromere Disjunction Timing Slip',
-    patternBody:
-      'In Anaphase I, centromeres do NOT divide; homologous chromosome pairs separate. Centromeres divide strictly in Anaphase II and Mitotic Anaphase.',
-    selectedOption: 'Option A: "Centromeres split during Anaphase I, halving chromosome number."',
-    selectedReason: 'Overlooked the difference between homologous dyad separation vs sister chromatid separation.',
-    correctOption: 'Option C: "Sister chromatids disjoin during Anaphase II upon centromere cleavage."',
-    correctReason: 'Centromeres split only in Anaphase II of meiosis.',
-    insights: [
-      {
-        id: 'i1',
-        num: 1,
-        title: 'Meiosis Disjunction Rule',
-        subtitle: 'Reductional (I) vs Equational (II) division',
-        badgeBg: Theme.colors.secondaryFixed,
-        badgeText: Theme.colors.onSecondaryFixedVariant,
-        content:
-          'Meiosis I is Reductional: Homologs pair as bivalents and separate without centromere division. Meiosis II is Equational: Just like mitosis, cohesin at centromeres is cleaved, allowing sister chromatids to separate.',
-      },
-      {
-        id: 'i2',
-        num: 2,
-        title: 'Chromosome Counting Trap',
-        subtitle: 'Top trap in high-stakes biology papers',
-        badgeBg: Theme.colors.tertiaryFixed,
-        badgeText: Theme.colors.onTertiaryFixedVariant,
-        content:
-          'Count centromeres to count chromosomes! In Anaphase I, a cell with 2n=4 still has 4 centromeres (each with 2 chromatids). In Anaphase II, 2 centromeres split into 4 individual centromeres temporarily.',
-      },
-      {
-        id: 'i3',
-        num: 3,
-        title: 'AI Coach Drill Prescription',
-        subtitle: 'Visual diagram matching drill',
-        badgeBg: Theme.colors.primaryFixed,
-        badgeText: Theme.colors.onPrimaryFixedVariant,
-        content:
-          'Spend 20 seconds labeling the spindle poles on any cell division question diagram before looking at options. Diagram verification reduces careless phase errors by 35%.',
-      },
-    ],
-    drills: [
-      {
-        id: 'd3',
-        title: 'Anaphase I vs II Chromosome counts',
-        diff: 'Medium',
-        time: '3 mins',
-        icon: 'hub',
-        bgColor: Theme.colors.secondaryContainer,
-        iconColor: Theme.colors.secondary,
-      },
-      {
-        id: 'd4',
-        title: 'Meiotic Phase Identification',
-        diff: 'Hard',
-        time: '4 mins',
-        icon: 'biotech',
-        bgColor: Theme.colors.primaryFixed,
-        iconColor: Theme.colors.primary,
-      },
-    ],
-  },
-  {
-    id: 'q14',
-    qNum: 14,
-    totalQ: 25,
-    subject: 'Genetics',
-    topic: 'Molecular Biology',
-    category: 'Memory Gap',
-    categoryColor: '#822714',
-    examLevel: 'AP Bio / MCAT',
-    headline: 'Enzyme Mechanism Confusion (Gyrase vs Helicase)',
-    patternBody:
-      'DNA Helicase unwinds the double helix by breaking hydrogen bonds, which creates positive supercoiling ahead of the fork. Topoisomerase (DNA Gyrase) introduces transient breaks to relieve that supercoiling.',
-    selectedOption: 'Option C: "Helicase prevents supercoiling of the DNA strands ahead of the fork."',
-    selectedReason: 'Conflated the unzipping action of Helicase with tension-relief catalytic activity.',
-    correctOption: 'Option A: "Topoisomerase relieves topological tension by nicking and re-ligating phosphodiester backbones."',
-    correctReason: 'Topoisomerase specifically relaxes positive supercoils.',
-    insights: [
-      {
-        id: 'i1',
-        num: 1,
-        title: 'Replication Machinery Division of Labor',
-        subtitle: 'Helicase, Topoisomerase, and SSBPs',
-        badgeBg: Theme.colors.secondaryFixed,
-        badgeText: Theme.colors.onSecondaryFixedVariant,
-        content:
-          'Think of rope unravelling: Helicase is your hand forcing the two strands apart. Topoisomerase is the scissor that snips the wound-up tension ahead so the rope doesn’t knot up. Single-Stranded Binding Proteins (SSBPs) prevent re-annealing.',
-      },
-      {
-        id: 'i2',
-        num: 2,
-        title: 'Pharmacological & Clinical Relevance',
-        subtitle: 'Fluoroquinolones & Chemotherapy targets',
-        badgeBg: Theme.colors.tertiaryFixed,
-        badgeText: Theme.colors.onTertiaryFixedVariant,
-        content:
-          'Bacterial DNA Gyrase is inhibited by ciprofloxacin, while human Topoisomerase II is targeted by etoposide in oncology. Examiners love testing this enzyme because of its direct pharmacological applications.',
-      },
-      {
-        id: 'i3',
-        num: 3,
-        title: 'AI Spaced Memory Prompt',
-        subtitle: 'Flashcard scheduled for 48h',
-        badgeBg: Theme.colors.primaryFixed,
-        badgeText: Theme.colors.onPrimaryFixedVariant,
-        content:
-          'A quick flashcard will appear on your dashboard tomorrow morning to lock this enzyme distinction into long-term recall.',
-      },
-    ],
-    drills: [
-      {
-        id: 'd5',
-        title: 'Replication Fork Enzymes Drill',
-        diff: 'Easy',
-        time: '2 mins',
-        icon: 'science',
-        bgColor: Theme.colors.secondaryContainer,
-        iconColor: Theme.colors.secondary,
-      },
-      {
-        id: 'd6',
-        title: 'DNA Repair & Polymerase Mechanisms',
-        diff: 'Hard',
-        time: '4 mins',
-        icon: 'autorenew',
-        bgColor: Theme.colors.primaryFixed,
-        iconColor: Theme.colors.primary,
-      },
-    ],
-  },
-];
 
 export default function MistakesScreen() {
   const router = useRouter();
@@ -287,9 +78,19 @@ export default function MistakesScreen() {
         const data = await studyService.listMistakes();
         if (data && data.length > 0) {
           const mapped: QuestionMistakeData[] = data.map((m: any, idx: number) => {
-            const insight = m.insight || {};
+            const insight = m.insight || (Array.isArray(m.insights) ? m.insights[0] : null) || {};
             const pq = insight.practice_questions || [];
-            const cat = m.category || 'conceptual';
+            const status = m.diagnosis_status || 'diagnosed';
+            // Never invent a diagnosis: pending and failed rows say so plainly.
+            const diagnosisText = status === 'diagnosed'
+              ? (m.reason || insight.diagnosis || '')
+              : status === 'pending'
+                ? 'AI diagnosis is still running for this question.'
+                : `AI diagnosis failed: ${m.diagnosis_error || 'the AI service was unavailable.'}`;
+            const categoryLabel = status === 'diagnosed'
+              ? m.category
+              : status === 'pending' ? 'diagnosing' : 'undiagnosed';
+            const cat = categoryLabel || 'unknown';
             return {
               id: m.id,
               qNum: idx + 1,
@@ -297,12 +98,15 @@ export default function MistakesScreen() {
               subject: m.questions?.topic || m.attempts?.tests?.subject || 'Biology',
               topic: m.questions?.topic || 'Genetics',
               category: cat.charAt(0).toUpperCase() + cat.slice(1),
-              categoryColor: cat === 'conceptual' ? '#be543c' : cat === 'careless' ? '#be823c' : '#5176ac',
+              categoryColor: cat === 'conceptual' ? '#be543c'
+                : cat === 'careless' ? '#be823c'
+                : cat === 'undiagnosed' || cat === 'unknown' ? '#8a8a8a'
+                : '#5176ac',
               examLevel: 'NEET Level',
-              headline: insight.diagnosis || m.reason || 'Terminology Inversion Detected',
-              patternBody: insight.explanation || m.reason || 'Incorrect answer pattern diagnosed by AI.',
+              headline: diagnosisText || 'Diagnosis unavailable',
+              patternBody: insight.explanation || diagnosisText || 'Diagnosis unavailable.',
               selectedOption: `Selected: "${m.student_answer}"`,
-              selectedReason: m.reason || 'Underlying misconception identified by AI.',
+              selectedReason: diagnosisText || 'Diagnosis unavailable.',
               correctOption: `Correct: "${m.correct_answer}"`,
               correctReason: insight.explanation || 'Verified correct answer concept.',
               insights: [
@@ -313,7 +117,7 @@ export default function MistakesScreen() {
                   subtitle: 'Diagnosed by Python RAG & Gemini',
                   badgeBg: Theme.colors.secondaryFixed,
                   badgeText: Theme.colors.onSecondaryFixedVariant,
-                  content: insight.explanation || m.reason || 'Review foundational principles for this topic.',
+                  content: insight.explanation || diagnosisText || 'Diagnosis unavailable.',
                 },
                 {
                   id: `i2-${m.id}`,
@@ -322,7 +126,9 @@ export default function MistakesScreen() {
                   subtitle: 'Actionable steps to prevent recurrence',
                   badgeBg: Theme.colors.primaryFixed,
                   badgeText: Theme.colors.onPrimaryFixedVariant,
-                  content: insight.recommended_action || 'Practice 3 similar concept questions and review lecture notes.',
+                  content: insight.recommended_action || (status === 'diagnosed'
+                    ? 'Practice 3 similar concept questions and review lecture notes.'
+                    : 'Retry the AI diagnosis from the web app once the AI service is reachable.'),
                 },
               ],
               drills: pq.length > 0 ? pq.map((q: any, qIdx: number) => ({

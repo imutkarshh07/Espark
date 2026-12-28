@@ -1,5 +1,4 @@
 import api from './api';
-import { supabase } from './supabaseClient';
 
 export const documentService = {
   async listDocuments() {
@@ -12,38 +11,25 @@ export const documentService = {
     return res.data;
   },
 
+  /**
+   * Upload a study document through the API. The backend stores the file in
+   * document storage, extracts its text and indexes it, then returns the real
+   * outcome (status completed/failed, chunks_indexed or processing_error).
+   */
   async uploadDocument(file, { subject = 'General', chapter = 'General' } = {}) {
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData?.user?.id;
-    if (!userId) throw new Error('User must be authenticated to upload documents.');
+    const form = new FormData();
+    form.append('file', file);
+    form.append('subject', subject);
+    form.append('chapter', chapter);
 
-    // Generate unique storage path: user_id/doc_id/filename.pdf
-    const docId = crypto.randomUUID();
-    const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-    const storagePath = `${userId}/${docId}/${cleanFileName}`;
-
-    // 1. Upload to Supabase Storage private bucket 'study-documents'
-    const { data: storageData, error: storageError } = await supabase.storage
-      .from('study-documents')
-      .upload(storagePath, file, {
-        contentType: file.type || 'application/pdf',
-        upsert: true,
-      });
-
-    if (storageError) {
-      console.warn('[Storage Upload] Uploading directly to storage failed or bucket not initialized:', storageError.message);
-    }
-
-    // 2. Register metadata with Node.js backend
-    const res = await api.post('/documents', {
-      file_name: file.name,
-      storage_path: storagePath,
-      file_size: file.size,
-      mime_type: file.type || 'application/pdf',
-      subject,
-      chapter,
+    const res = await api.post('/documents/upload', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
     });
 
+    if (res.data && res.data.status === 'failed') {
+      throw new Error(res.data.processing_error || 'The document could not be indexed.');
+    }
     return res.data;
   },
 

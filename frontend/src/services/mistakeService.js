@@ -12,6 +12,11 @@ export const mistakeService = {
     return res.data;
   },
 
+  async retryDiagnosis(id) {
+    const res = await api.post(`/mistakes/${id}/diagnose`);
+    return res.data;
+  },
+
   async listInsights() {
     const res = await api.get('/insights');
     return res.data;

@@ -143,7 +143,7 @@ export const Dashboard = () => {
         <StatCard
           title="Knowledge PDFs"
           value={documents.length}
-          subtitle="Indexed in ChromaDB"
+          subtitle="Indexed for RAG retrieval"
           icon={FileText}
           color="#8b5cf6"
         />

@@ -585,7 +585,7 @@ export default function MoreScreen() {
                 ⚡ <Text style={{ fontWeight: 'bold' }}>Backend API:</Text> Node.js Express on Port 5000
               </Text>
               <Text style={[styles.aboutLine, { color: colors.onSurface }]}>
-                🧠 <Text style={{ fontWeight: 'bold' }}>RAG Engine:</Text> FastAPI + ChromaDB + Gemini on Port 8000
+                🧠 <Text style={{ fontWeight: 'bold' }}>RAG Engine:</Text> FastAPI + vector search + Gemini on Port 8000
               </Text>
               <Text style={[styles.aboutLine, { color: colors.onSurface }]}>
                 🛡️ <Text style={{ fontWeight: 'bold' }}>Authentication:</Text> Supabase PostgreSQL

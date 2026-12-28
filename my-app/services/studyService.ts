@@ -118,7 +118,7 @@ export const studyService = {
     return res.data;
   },
 
-  // AI Doubt Solver with File Upload (RAG + ChromaDB + Gemini)
+  // AI Doubt Solver with file upload (RAG retrieval + Gemini)
   async askAIDoubt(payload: {
     query: string;
     subject?: string;

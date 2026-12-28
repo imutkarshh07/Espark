@@ -540,7 +540,7 @@ export default function DoubtSolverScreen() {
               <ActivityIndicator size="large" color={colors.primary} />
               <Text style={[styles.thinkingTitle, { color: colors.onSurface }]}>Retrieving RAG Knowledge...</Text>
               <Text style={[styles.thinkingSubtitle, { color: colors.onSurfaceVariant }]}>
-                Scanning ChromaDB textbook chunks for {subject} ({chapter}) and generating step-by-step reasoning.
+                Scanning your indexed notes for {subject} ({chapter}) and generating step-by-step reasoning.
               </Text>
             </View>
           )}

@@ -14,6 +14,7 @@ export const MistakeDetail = () => {
   const [mistake, setMistake] = useState(null);
   const [selectedPracticeAnswers, setSelectedPracticeAnswers] = useState({});
   const [revealedExplanations, setRevealedExplanations] = useState({});
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     loadMistakeData();
@@ -35,8 +36,23 @@ export const MistakeDetail = () => {
   if (!mistake) return <ErrorAlert message="Mistake record not found." />;
 
   const question = mistake.questions || {};
-  const insight = (mistake.insights && mistake.insights[0]) || {};
+  const insight = (mistake.insights && mistake.insights[0]) || mistake.insight || {};
   const practiceQuestions = insight.practice_questions || [];
+  const diagnosisStatus = mistake.diagnosis_status || (mistake.reason ? 'diagnosed' : 'pending');
+  const isDiagnosed = diagnosisStatus === 'diagnosed';
+
+  const retryDiagnosis = async () => {
+    try {
+      setRetrying(true);
+      setError(null);
+      await mistakeService.retryDiagnosis(mistakeId);
+      await loadMistakeData();
+    } catch (err) {
+      setError(err.message || 'The AI diagnosis failed again. Try again in a moment.');
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   return (
     <div style={{ maxWidth: '840px', margin: '0 auto' }}>
@@ -53,12 +69,14 @@ export const MistakeDetail = () => {
 
       {/* Header & Badges */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-        <span className={`badge badge-${mistake.category}`} style={{ fontSize: '0.85rem', padding: '4px 12px' }}>
-          {mistake.category}
+        <span className={`badge badge-${isDiagnosed ? mistake.category : 'pending'}`} style={{ fontSize: '0.85rem', padding: '4px 12px' }}>
+          {isDiagnosed ? mistake.category : diagnosisStatus === 'failed' ? 'diagnosis failed' : 'diagnosing'}
         </span>
-        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          AI Confidence: {Math.round(mistake.confidence * 100)}%
-        </span>
+        {isDiagnosed && typeof mistake.confidence === 'number' && (
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            AI Confidence: {Math.round(mistake.confidence * 100)}%
+          </span>
+        )}
         {question.topic && (
           <span className="badge badge-memory">{question.topic}</span>
         )}
@@ -110,23 +128,44 @@ export const MistakeDetail = () => {
           <h3 style={{ fontSize: '1.2rem', margin: 0 }}>AI Cognitive Diagnosis</h3>
         </div>
 
+        {!isDiagnosed ? (
+          <div style={{ marginBottom: '16px' }}>
+            <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+              {diagnosisStatus === 'failed'
+                ? `The AI diagnosis for this question failed: ${mistake.diagnosis_error || 'the AI service was unavailable.'} No reason has been invented for it.`
+                : 'The AI diagnosis for this question is still running. Refresh in a moment.'}
+            </p>
+            <button
+              onClick={retryDiagnosis}
+              className="btn btn-primary"
+              style={{ marginTop: '12px' }}
+              disabled={retrying}
+            >
+              <Sparkles size={16} />
+              <span>{retrying ? 'Diagnosing...' : 'Run AI diagnosis'}</span>
+            </button>
+          </div>
+        ) : (
         <div style={{ marginBottom: '16px' }}>
           <h4 style={{ fontSize: '0.9rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Root Cause Pattern
           </h4>
           <p style={{ fontSize: '1rem', color: '#ffffff', marginTop: '4px', lineHeight: '1.5' }}>
-            {mistake.reason || insight.diagnosis}
+            {mistake.reason}
           </p>
         </div>
+        )}
 
-        <div style={{ marginBottom: '16px' }}>
-          <h4 style={{ fontSize: '0.9rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Concept Breakdown & Explanation
-          </h4>
-          <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: '1.6' }}>
-            {insight.explanation || question.explanation || 'Review fundamental definitions.'}
-          </p>
-        </div>
+        {isDiagnosed && (
+          <div style={{ marginBottom: '16px' }}>
+            <h4 style={{ fontSize: '0.9rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Concept Breakdown & Explanation
+            </h4>
+            <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: '1.6' }}>
+              {insight.explanation || question.explanation}
+            </p>
+          </div>
+        )}
 
         {insight.recommended_action && (
           <div style={{

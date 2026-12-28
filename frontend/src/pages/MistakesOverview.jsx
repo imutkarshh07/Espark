@@ -94,7 +94,9 @@ export const MistakesOverview = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {mistakes.map((m) => {
             const question = m.questions || {};
-            const insight = (m.insights && m.insights[0]) || {};
+            const insight = (m.insights && m.insights[0]) || m.insight || {};
+            const status = m.diagnosis_status || (m.reason ? 'diagnosed' : 'pending');
+            const statusLabel = status === 'diagnosed' ? m.category : status === 'failed' ? 'diagnosis failed' : 'diagnosing';
 
             return (
               <div
@@ -110,12 +112,14 @@ export const MistakesOverview = () => {
               >
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                    <span className={`badge badge-${m.category}`}>
-                      {m.category}
+                    <span className={`badge badge-${status === 'diagnosed' ? m.category : 'pending'}`}>
+                      {statusLabel}
                     </span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                      Confidence: {Math.round(m.confidence * 100)}%
-                    </span>
+                    {status === 'diagnosed' && typeof m.confidence === 'number' && (
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        Confidence: {Math.round(m.confidence * 100)}%
+                      </span>
+                    )}
                     {question.topic && (
                       <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                         • {question.topic}
@@ -137,7 +141,12 @@ export const MistakesOverview = () => {
                   </div>
 
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                    <strong>Root Cause:</strong> {m.reason || insight.diagnosis || 'Concept discrepancy detected.'}
+                    <strong>Root Cause:</strong>{' '}
+                    {status === 'diagnosed'
+                      ? (m.reason || insight.diagnosis)
+                      : status === 'failed'
+                        ? `AI diagnosis failed (${m.diagnosis_error || 'AI service unavailable'}). Open the mistake to retry.`
+                        : 'AI diagnosis is still running.'}
                   </p>
                 </div>
 

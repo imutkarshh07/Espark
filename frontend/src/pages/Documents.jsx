@@ -33,8 +33,10 @@ export const Documents = () => {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (!file.name.toLowerCase().endsWith('.pdf')) {
-        setError('Only PDF files are supported.');
+      const allowed = ['.pdf', '.txt', '.md', '.markdown'];
+      const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+      if (!allowed.includes(extension)) {
+        setError('Supported formats: PDF, TXT and Markdown.');
         return;
       }
       setSelectedFile(file);
@@ -92,7 +94,8 @@ export const Documents = () => {
       <div style={{ marginBottom: '24px' }}>
         <h1 style={{ fontSize: '1.75rem', marginBottom: '6px' }}>Study Documents & Notes</h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-          Original PDFs are stored in Supabase Storage (`study-documents`) and indexed in ChromaDB for AI citation.
+          Uploaded notes are stored in document storage, then their real text is extracted, chunked and
+          indexed in the RAG vector store for AI citation. The status below is the indexing result.
         </p>
       </div>
 
@@ -142,7 +145,7 @@ export const Documents = () => {
           }}>
             <input
               type="file"
-              accept=".pdf"
+              accept=".pdf,.txt,.md,.markdown"
               id="pdf-upload"
               onChange={handleFileChange}
               style={{ display: 'none' }}
@@ -150,10 +153,10 @@ export const Documents = () => {
             <label htmlFor="pdf-upload" style={{ cursor: 'pointer', display: 'inline-block' }}>
               <Upload size={32} style={{ color: 'var(--primary)', marginBottom: '8px' }} />
               <p style={{ fontWeight: 600, fontSize: '0.92rem', marginBottom: '4px' }}>
-                {selectedFile ? selectedFile.name : 'Click to select textbook or notes PDF'}
+                {selectedFile ? selectedFile.name : 'Click to select textbook or notes (PDF, TXT, MD)'}
               </p>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                {selectedFile ? formatFileSize(selectedFile.size) : 'PDF format up to 25MB'}
+                {selectedFile ? formatFileSize(selectedFile.size) : 'PDF, TXT or MD up to 25MB'}
               </p>
             </label>
           </div>
@@ -217,7 +220,13 @@ export const Documents = () => {
                       <h4 style={{ fontSize: '0.95rem', marginBottom: '2px' }}>{doc.file_name}</h4>
                       <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
                         {doc.subject} • {doc.chapter} • {formatFileSize(doc.file_size)} • {new Date(doc.created_at).toLocaleDateString()}
+                        {isCompleted ? ` • ${doc.chunks_indexed || 0} chunks indexed` : ''}
                       </p>
+                      {isFailed && doc.processing_error && (
+                        <p style={{ color: 'var(--danger, #be543c)', fontSize: '0.78rem', marginTop: '2px' }}>
+                          {doc.processing_error}
+                        </p>
+                      )}
                     </div>
                   </div>
 
