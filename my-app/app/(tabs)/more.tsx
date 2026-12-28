@@ -19,6 +19,7 @@ import { authService, UserProfile } from '../../services/authService';
 import { useTheme } from '../../context/ThemeContext';
 import { Theme } from '../../constants/Theme';
 import { studyService } from '../../services/studyService';
+import { InlineNotice } from '../../components/InlineNotice';
 
 const FAQ_ITEMS = [
   {
@@ -64,16 +65,25 @@ export default function MoreScreen() {
   const [isSubmittingReport, setIsSubmittingReport] = useState<boolean>(false);
 
   const [showAboutModal, setShowAboutModal] = useState<boolean>(false);
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
+  const [reloadingUser, setReloadingUser] = useState<boolean>(false);
+
+  const loadUser = async () => {
+    setReloadingUser(true);
+    try {
+      const u = await authService.getCurrentUser();
+      setCurrentUser(u);
+      setAccountNotice(null);
+    } catch (e: any) {
+      // The card would otherwise show a blank account with no explanation.
+      console.warn('[More] Could not load the signed-in user:', e);
+      setAccountNotice(e?.message || 'Your account details could not be loaded just now.');
+    } finally {
+      setReloadingUser(false);
+    }
+  };
 
   useEffect(() => {
-    async function loadUser() {
-      try {
-        const u = await authService.getCurrentUser();
-        setCurrentUser(u);
-      } catch (e) {
-        // ignore
-      }
-    }
     loadUser();
   }, []);
 
@@ -110,8 +120,9 @@ export default function MoreScreen() {
       setContactSubject('');
       setContactMessage('');
       setShowContactModal(false);
-    } catch (err) {
-      Alert.alert('Error', 'Unable to send message. Please try again.');
+    } catch (err: any) {
+      // Keep the typed message on screen; say what actually happened.
+      Alert.alert('Not sent', err?.message || 'Your message could not be sent. Please try again.');
     } finally {
       setIsSubmittingTicket(false);
     }
@@ -131,8 +142,8 @@ export default function MoreScreen() {
       Alert.alert('Report Received', 'Thank you! Our engineering team has logged this issue.');
       setReportDescription('');
       setShowReportModal(false);
-    } catch (err) {
-      Alert.alert('Error', 'Unable to submit report. Please try again.');
+    } catch (err: any) {
+      Alert.alert('Not sent', err?.message || 'Your report could not be submitted. Please try again.');
     } finally {
       setIsSubmittingReport(false);
     }
@@ -146,6 +157,10 @@ export default function MoreScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {accountNotice ? (
+          <InlineNotice message={accountNotice} retrying={reloadingUser} onRetry={loadUser} />
+        ) : null}
+
         {/* User Identity Card */}
         <TouchableOpacity
           style={[styles.profileCard, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}

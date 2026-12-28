@@ -15,6 +15,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../context/ThemeContext';
 import { AppHeader } from '../components/AppHeader';
 import { permissionService, PermissionDetails } from '../services/permissionService';
+import { InlineNotice } from '../components/InlineNotice';
 
 export default function PermissionsScreen() {
   const router = useRouter();
@@ -24,13 +25,16 @@ export default function PermissionsScreen() {
   const [loading, setLoading] = useState(true);
   const [requestingId, setRequestingId] = useState<string | null>(null);
   const [batchRequesting, setBatchRequesting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchStatus = useCallback(async () => {
     try {
       const items = await permissionService.getAllStatuses();
       setPermissions(items);
-    } catch (e) {
+      setLoadError(null);
+    } catch (e: any) {
       console.warn('[PermissionsScreen] Load error:', e);
+      setLoadError(e?.message || 'Permission status could not be read on this device.');
     } finally {
       setLoading(false);
     }
@@ -59,8 +63,13 @@ export default function PermissionsScreen() {
         await permissionService.openAccessibilitySettings();
       }
       await fetchStatus();
-    } catch (err) {
+    } catch (err: any) {
+      // A tap that changes nothing looks broken; say what happened instead.
       console.warn('[PermissionsScreen] Grant error:', err);
+      Alert.alert(
+        'Could not change this permission',
+        err?.message || 'Android did not open the permission prompt. You can allow it from device settings.'
+      );
     } finally {
       setRequestingId(null);
     }
@@ -85,8 +94,12 @@ export default function PermissionsScreen() {
     try {
       await permissionService.requestAllEssentials();
       await fetchStatus();
-    } catch (err) {
+    } catch (err: any) {
       console.warn('[PermissionsScreen] Grant all error:', err);
+      Alert.alert(
+        'Could not request every permission',
+        err?.message || 'Android stopped the request partway. You can allow the rest one by one.'
+      );
     } finally {
       setBatchRequesting(false);
     }
@@ -119,6 +132,10 @@ export default function PermissionsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {loadError ? (
+          <InlineNotice message={loadError} onRetry={fetchStatus} />
+        ) : null}
+
         {/* Hero Card */}
         <View style={[styles.heroCard, { backgroundColor: colors.surfaceContainerLowest, borderColor: colors.outlineVariant }]}>
           <View style={[styles.heroIconBox, { backgroundColor: colors.primaryFixed }]}>

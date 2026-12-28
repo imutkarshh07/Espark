@@ -29,6 +29,8 @@ import {
   ActiveFocusSession,
   DISTRACTING_APPS_PREVIEW,
 } from '../services/focusSessionService';
+import { focusSyncQueue } from '../services/focusSyncQueue';
+import { InlineNotice } from '../components/InlineNotice';
 import {
   focusProtectionService,
   InstalledApp,
@@ -83,6 +85,8 @@ export default function FocusModeScreen() {
   const [showControlledMenuModal, setShowControlledMenuModal] = useState<boolean>(false);
   const [showProtectionModal, setShowProtectionModal] = useState<boolean>(false);
   const [showInterruptedModal, setShowInterruptedModal] = useState<boolean>(false);
+  const [pendingSync, setPendingSync] = useState<number>(0);
+  const [syncingPending, setSyncingPending] = useState<boolean>(false);
   const [interruptedSession, setInterruptedSession] = useState<ActiveFocusSession | null>(null);
   const [showQuitConfirmModal, setShowQuitConfirmModal] = useState<boolean>(false);
   const [showPowerUninstallModal, setShowPowerUninstallModal] = useState<boolean>(false);
@@ -152,17 +156,22 @@ export default function FocusModeScreen() {
           // Timer finished while app was closed
           await focusSessionService.clearActiveSession();
           await focusProtectionService.stopFocusProtection();
-          studyService.recordFocusSession({
+          focusSyncQueue.record({
             durationSeconds: existing.durationMinutes * 60,
             durationMinutes: existing.durationMinutes,
             subject: existing.subjectTag,
             completed: true,
-          }).catch(() => {});
+          }).then(() => refreshPendingSync());
         }
       }
     }
 
     init();
+
+    // Anything a previous session could not send goes out now.
+    focusSyncQueue.flush().then((stillPending) => {
+      if (isMounted) setPendingSync(stillPending);
+    });
 
     return () => {
       isMounted = false;
@@ -244,12 +253,12 @@ export default function FocusModeScreen() {
 
           // Record session completion
           const totalSec = selectedMinutes * 60;
-          studyService.recordFocusSession({
+          focusSyncQueue.record({
             durationSeconds: totalSec,
             durationMinutes: selectedMinutes,
             subject: subjectTag,
             completed: true,
-          }).catch((err) => console.warn('[Focus] Failed to record completed session:', err));
+          }).then(() => refreshPendingSync());
 
           focusSessionService.clearActiveSession().catch(() => {});
           focusProtectionService.stopFocusProtection().catch(() => {});
@@ -395,12 +404,12 @@ export default function FocusModeScreen() {
     if (interruptedSession) {
       const elapsedSec = Math.max(0, Math.round((Date.now() - interruptedSession.startTime) / 1000));
       if (elapsedSec >= 30) {
-        studyService.recordFocusSession({
+        focusSyncQueue.record({
           durationSeconds: elapsedSec,
           durationMinutes: Math.max(1, Math.round(elapsedSec / 60)),
           subject: interruptedSession.subjectTag,
           completed: false,
-        }).catch(() => {});
+        }).then(() => refreshPendingSync());
       }
       await focusSessionService.clearActiveSession();
       await focusProtectionService.stopFocusProtection();
@@ -573,15 +582,31 @@ export default function FocusModeScreen() {
 
     const elapsedSec = sessionStartTime ? Math.max(0, Math.round((Date.now() - sessionStartTime) / 1000)) : 0;
     if (elapsedSec >= 60) {
-      studyService.recordFocusSession({
+      focusSyncQueue.record({
         durationSeconds: elapsedSec,
         durationMinutes: Math.max(1, Math.round(elapsedSec / 60)),
         subject: subjectTag,
         completed: false,
-      }).catch(() => {});
+      }).then(() => refreshPendingSync());
     }
 
     Alert.alert('Session Terminated Early', 'Distraction penalty logged. Consistency builds rank — resume your next session strong!');
+  };
+
+  // Sessions that could not reach the server wait on the phone; this sends them
+  // as soon as they can go, so study hours are never lost silently.
+  const refreshPendingSync = useCallback(async () => {
+    setPendingSync(await focusSyncQueue.pendingCount());
+  }, []);
+
+  const handleFlushPending = async () => {
+    setSyncingPending(true);
+    try {
+      const stillPending = await focusSyncQueue.flush();
+      setPendingSync(stillPending);
+    } finally {
+      setSyncingPending(false);
+    }
   };
 
   return (
@@ -596,6 +621,16 @@ export default function FocusModeScreen() {
         barStyle={isActive && isZenClockMode || isDark ? 'light-content' : 'dark-content'}
         backgroundColor={isActive && isZenClockMode ? '#070A11' : colors.background}
       />
+
+      {!isActive && pendingSync > 0 ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
+          <InlineNotice
+            message={`${pendingSync} focus session${pendingSync === 1 ? '' : 's'} is saved on this phone and will sync as soon as ESpark is reachable.`}
+            retrying={syncingPending}
+            onRetry={handleFlushPending}
+          />
+        </View>
+      ) : null}
 
       {/* ======================================================== */}
       {/* 1. ALWAYS-ON MINIMALIST ZEN CLOCK VIEW (ACTIVE MODE)     */}
