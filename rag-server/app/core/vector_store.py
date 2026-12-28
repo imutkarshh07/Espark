@@ -94,7 +94,7 @@ class ChromaVectorStore(VectorStore):
             if not settings.ALLOW_DEGRADED_FALLBACK:
                 raise VectorStoreError(
                     f"ChromaDB could not be initialised at '{self.persist_directory}': {e}. "
-                    "Install the dependencies in rag-server/requirements.txt, or set "
+                    "Install the local stack with 'pip install -r requirements-local.txt', or set "
                     "ALLOW_DEGRADED_FALLBACK=true to use a process-local chunk list "
                     "(dev only: everything is lost on restart)."
                 ) from e

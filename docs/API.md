@@ -228,7 +228,7 @@ Reads the stored file and indexes its real text.
     "chapter": "Motion"
   }
   ```
-- **Response:** `{ "status": "completed", "document_id": "...", "chunks_indexed": 42, "pages": 6, "characters": 18421, "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2", "vector_store": "chromadb" }`
+- **Response:** `{ "status": "completed", "document_id": "...", "chunks_indexed": 42, "pages": 6, "characters": 18421, "embedding_backend": "gemini:gemini-embedding-001", "vector_store": "supabase-pgvector" }`
 - **Errors:** `422` when the file is missing, empty, unsupported or has no extractable text; `503` when storage or the vector store is unavailable. A placeholder is never indexed.
 
 ### `DELETE /rag/documents/{document_id}?user_id=...`

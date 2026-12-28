@@ -11,7 +11,7 @@ The rule the code follows: nothing is presented as real that was not produced by
 - **Mobile app (`my-app/`)**: Expo Router screens for dashboard, tests, mistakes, insights, focus mode and doubt solving. Talks to the API with a Supabase access token, and shows a mistake's real `diagnosis_status` (`pending` / `diagnosed` / `failed`) with a retry instead of placeholder text.
 - **Web app (`frontend/`)**: React + Vite portal (documents, tests, mistakes, profile).
 - **API (`backend/`)**: `route -> controller -> service -> repository -> Supabase`, helmet, rate limits, Supabase JWT verification, per-user filtering and RLS.
-- **RAG service (`rag-server/`)**: FastAPI. Reads the uploaded file from document storage, extracts text (PDF/TXT/Markdown), chunks it, embeds it with `sentence-transformers` (all-MiniLM-L6-v2, 384-d), indexes it in ChromaDB or Supabase pgvector, and diagnoses mistakes with Gemini.
+- **RAG service (`rag-server/`)**: FastAPI. Reads the uploaded file from document storage, extracts text (PDF/TXT/Markdown), chunks it, embeds it with `gemini-embedding-001` at 384-d (or the local `all-MiniLM-L6-v2` when `EMBEDDING_BACKEND=sentence-transformers`), indexes it in Supabase pgvector, and diagnoses mistakes with Gemini.
 - **Database**: Supabase Postgres. `supabase/schema.sql` is the single source of truth for tables, indexes and RLS policies.
 
 ## Ports

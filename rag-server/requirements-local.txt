@@ -1,0 +1,8 @@
+# Optional local stack: only needed when you run the RAG service without a
+# Gemini key, or want the local ChromaDB store instead of Supabase pgvector.
+# Install on top of requirements.txt:  pip install -r requirements.txt -r requirements-local.txt
+#
+# This is the heavy half (torch pulls in several hundred MB). A 512 MB free
+# instance cannot hold it, which is why it is not in requirements.txt.
+sentence-transformers>=3.0,<7.0
+chromadb>=1.0,<2.0

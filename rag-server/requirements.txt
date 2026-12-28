@@ -8,17 +8,16 @@ pydantic>=2.10,<3.0
 pydantic-settings>=2.6,<3.0
 httpx>=0.27,<1.0
 
-# RAG: embeddings + vector store.
-# These are REQUIRED. Without them ingestion and retrieval fail loudly instead
-# of silently falling back to a word-hash embedding and an in-memory chunk list.
-sentence-transformers>=3.0,<7.0
-chromadb>=1.0,<2.0
+# RAG: vector maths. The embedding model is hosted (Gemini) by default, so no
+# torch, sentence-transformers or chromadb in the deployed image — that stack
+# does not fit a 512 MB free instance. The vector store in production is
+# Supabase pgvector. Local/offline work needs requirements-local.txt as well.
 numpy>=1.26,<3.0
 
 # Document text extraction
 pypdf>=4.0,<8.0
 
-# Gemini
+# Gemini (chat, diagnosis and embeddings)
 google-genai>=1.47,<3.0
 
 # Tests

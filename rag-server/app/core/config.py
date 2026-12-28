@@ -53,6 +53,15 @@ try:
         # Embedding Model
         EMBEDDING_MODEL_NAME: str = "all-MiniLM-L6-v2"
 
+        # Which embedding backend to use: "gemini" (hosted, no torch in the
+        # container), "sentence-transformers" (local model), or "auto" (gemini
+        # when GEMINI_API_KEY is set, the local model otherwise).
+        EMBEDDING_BACKEND: str = "auto"
+        GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
+        # Must match the pgvector column in supabase/schema.sql: vector(384).
+        EMBEDDING_DIMENSION: int = 384
+        EMBEDDING_BATCH_SIZE: int = 64
+
         # When false (default) a missing chromadb / sentence-transformers install is a
         # hard startup error instead of a silent downgrade to the hash embedding and an
         # in-memory chunk list.
@@ -95,6 +104,11 @@ except ImportError:
 
         # Embedding Model
         EMBEDDING_MODEL_NAME: str = os.getenv("EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2")
+
+        EMBEDDING_BACKEND: str = os.getenv("EMBEDDING_BACKEND", "auto")
+        GEMINI_EMBEDDING_MODEL: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+        EMBEDDING_DIMENSION: int = int(os.getenv("EMBEDDING_DIMENSION", "384"))
+        EMBEDDING_BATCH_SIZE: int = int(os.getenv("EMBEDDING_BATCH_SIZE", "64"))
 
         ALLOW_DEGRADED_FALLBACK: bool = _flag("ALLOW_DEGRADED_FALLBACK", False)
         MAX_DOCUMENT_BYTES: int = int(os.getenv("MAX_DOCUMENT_BYTES", str(25 * 1024 * 1024)))

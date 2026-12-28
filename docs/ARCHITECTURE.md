@@ -75,7 +75,7 @@ graph TD
 3. **RAG Dispatch**: Node calls `POST /rag/process-document` with the storage path and mime type.
 4. **Read the real file**: the RAG service downloads those bytes from the same storage and extracts page text. A file with no extractable text fails; nothing is indexed in its place.
 5. **Chunking**: sliding-window chunks carry `user_id`, `document_id`, `file_name`, `subject`, `chapter`, `page`, `chunk_index`, `chunk_id`.
-6. **Embedding and indexing**: `sentence-transformers` (all-MiniLM-L6-v2, 384-d) embeddings are written to ChromaDB or Supabase pgvector, and the chunk count is read back to verify the write.
+6. **Embedding and indexing**: 384-d embeddings (hosted `gemini-embedding-001` by default, local `all-MiniLM-L6-v2` as an option) are written to Supabase pgvector, and the chunk count is read back to verify the write.
 7. **Status**: Node stores `status` (`completed`/`failed`), `chunks_indexed` and `processing_error`, and the client shows exactly that.
 
 The legacy path (`POST /api/documents` after a direct browser-to-Supabase-Storage upload) is still supported, but the backend now verifies the object exists before creating the row.

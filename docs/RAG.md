@@ -9,7 +9,7 @@ POST /api/documents/upload
              ├─ DocumentStore.fetch(storage_path)      Supabase Storage | local disk
              ├─ PDFDocumentLoader.extract_pages()      pypdf | text/markdown
              ├─ TextChunker.chunk_document()           500 words, 100 overlap
-             ├─ EmbeddingGenerator.embed_texts()       all-MiniLM-L6-v2 (384-d)
+             ├─ EmbeddingGenerator.embed_texts()       gemini-embedding-001 (384-d)
              └─ VectorStore.add_documents()            ChromaDB | Supabase pgvector
                   └─ count_document_chunks() verifies the write
         └─ documents row: completed + chunks_indexed, or failed + processing_error
@@ -25,7 +25,7 @@ POST /api/documents/upload
 
 ## Embeddings
 
-`sentence-transformers` with `all-MiniLM-L6-v2` (384 dimensions, normalized). This is a real semantic model, installed by `rag-server/requirements.txt`.
+The hosted Gemini embedding model (`gemini-embedding-001`, `output_dimensionality=384`, unit-normalised) by default — nothing heavy runs in the container, so the service fits a small instance. Set `EMBEDDING_BACKEND=sentence-transformers` to run `all-MiniLM-L6-v2` locally instead; that needs `pip install -r requirements-local.txt`. Both produce 384 dimensions, matching `vector(384)` in `supabase/schema.sql`.
 
 If it cannot be loaded the service **fails at startup** with a message pointing at `requirements.txt`. Setting `ALLOW_DEGRADED_FALLBACK=true` is the only way to run the deterministic MD5 word-hash fallback, which is not semantic; the service then logs an error and `/health` reports `degraded: true` and `embedding_backend: "hash-fallback"`.
 

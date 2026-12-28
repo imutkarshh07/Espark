@@ -61,6 +61,9 @@ STORAGE_BUCKET=study-documents
 
 # Vector store
 CHROMA_PATH=./data/chroma
+EMBEDDING_BACKEND=gemini          # or sentence-transformers for the local model
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIMENSION=384           # must match vector(384) in schema.sql
 EMBEDDING_MODEL_NAME=all-MiniLM-L6-v2
 
 # Development only: allow the non-semantic hash embedding / in-memory chunk list
@@ -74,7 +77,7 @@ Start it:
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-`pip install -r requirements.txt` installs `chromadb` and `sentence-transformers`; the first start downloads the 90 MB `all-MiniLM-L6-v2` model. If either package is missing the service refuses to start (unless `ALLOW_DEGRADED_FALLBACK=true`) instead of silently indexing with a word-hash vector.
+`pip install -r requirements.txt` is the light set: the embedding model is hosted on Gemini, so there is no torch. `pip install -r requirements-local.txt` adds `sentence-transformers` and `chromadb` for offline work; the first start then downloads the 90 MB `all-MiniLM-L6-v2` model. With no usable embedding backend the service refuses to start (unless `ALLOW_DEGRADED_FALLBACK=true`) instead of silently indexing with a word-hash vector.
 
 Check `GET /health`: it reports the real `vector_store`, `embedding_backend` and `document_storage` in use, and `degraded: true` if any fallback is active.
 
