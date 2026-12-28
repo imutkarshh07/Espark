@@ -1,28 +1,15 @@
-const fs = require('fs');
-const path = require('path');
+const logger = require('../utils/logger');
 
-const DATA_FILE_PATH = path.join(__dirname, '..', 'data', 'activity_store.json');
-
-// Load persisted data if available
-function loadPersistedData() {
-  try {
-    if (fs.existsSync(DATA_FILE_PATH)) {
-      const raw = fs.readFileSync(DATA_FILE_PATH, 'utf-8');
-      const parsed = JSON.parse(raw);
-      return {
-        attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
-        focusSessions: Array.isArray(parsed.focusSessions) ? parsed.focusSessions : [],
-        studyActivities: Array.isArray(parsed.studyActivities) ? parsed.studyActivities : [],
-      };
-    }
-  } catch (e) {
-    console.warn('[InMemoryStore] Failed to load persisted activity store:', e.message);
-  }
-  return { attempts: [], focusSessions: [], studyActivities: [] };
-}
-
-const initialData = loadPersistedData();
-
+/**
+ * Process-local store used only when Supabase is not configured (local
+ * development, or a deliberately credential-free demo run).
+ *
+ * It deliberately does NOT write runtime data into the repository: the old
+ * implementation persisted attempts/focus sessions into a committed
+ * `src/data/activity_store.json`, which mixed live data into source control and
+ * made a misconfigured deployment look healthy. Records now live in Postgres
+ * whenever Supabase is configured, and are lost on restart when it is not.
+ */
 const inMemoryStore = {
   profiles: new Map([
     [
@@ -39,29 +26,26 @@ const inMemoryStore = {
   ]),
 
   tests: [],
-  attempts: initialData.attempts,
-  focusSessions: initialData.focusSessions,
-  studyActivities: initialData.studyActivities,
+  attempts: [],
+  focusSessions: [],
+  studyActivities: [],
   mistakes: [],
   insights: [],
   documents: [],
 
-  save() {
-    try {
-      const dir = path.dirname(DATA_FILE_PATH);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      const dataToSave = {
-        attempts: this.attempts,
-        focusSessions: this.focusSessions,
-        studyActivities: this.studyActivities,
-      };
-      fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(dataToSave, null, 2), 'utf-8');
-    } catch (e) {
-      console.warn('[InMemoryStore] Failed to save persistence:', e.message);
-    }
+  describe() {
+    return {
+      backend: 'process-memory',
+      documents: this.documents.length,
+      tests: this.tests.length,
+      attempts: this.attempts.length,
+      mistakes: this.mistakes.length,
+      insights: this.insights.length,
+      focusSessions: this.focusSessions.length,
+    };
   },
 };
+
+logger.debug('[InMemoryStore] Process-local store initialised (empty).');
 
 module.exports = inMemoryStore;

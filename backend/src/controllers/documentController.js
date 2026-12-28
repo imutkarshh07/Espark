@@ -28,6 +28,33 @@ const createDocument = async (req, res, next) => {
   }
 };
 
+const uploadDocument = async (req, res, next) => {
+  try {
+    const document = await documentService.uploadDocument(req.user.id, {
+      file: req.file,
+      subject: req.body.subject,
+      chapter: req.body.chapter,
+    });
+    if (document.status === 'failed') {
+      // The upload itself succeeded and the document row records the failure.
+      return successResponse(
+        res,
+        document,
+        201,
+        `Upload stored but indexing failed: ${document.processing_error}`
+      );
+    }
+    return successResponse(
+      res,
+      document,
+      201,
+      `Document indexed: ${document.chunks_indexed} chunks`
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
 const deleteDocument = async (req, res, next) => {
   try {
     await documentService.deleteDocument(req.params.id, req.user.id);
@@ -41,5 +68,6 @@ module.exports = {
   listDocuments,
   getDocument,
   createDocument,
+  uploadDocument,
   deleteDocument,
 };

@@ -8,5 +8,6 @@ router.use(authMiddleware);
 
 router.get('/', mistakeController.listMistakes);
 router.get('/:id', mistakeController.getMistake);
+router.post('/:id/diagnose', mistakeController.retryDiagnosis);
 
 module.exports = router;

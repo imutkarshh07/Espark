@@ -101,12 +101,12 @@ class AttemptService {
     );
   }
 
-  async completeAttempt(userId, attemptId, submittedAnswers = []) {
+  async completeAttempt(userId, attemptId, submittedAnswers = [], { waitForDiagnosis = false } = {}) {
     const attempt = await this.getAttempt(attemptId, userId);
     const test = await testRepository.getById(attempt.test_id, userId);
     const questions = test?.questions || [];
 
-    // 1. Process batch submitted answers with resilient string comparison
+    // 1. Record every submitted answer
     const answerMap = new Map();
     if (Array.isArray(submittedAnswers) && submittedAnswers.length > 0) {
       for (const ans of submittedAnswers) {
@@ -132,23 +132,18 @@ class AttemptService {
       }
     }
 
-    // Refresh attempt to ensure all answers are captured
+    // 2. Fold in answers recorded one-by-one before submission
     const refreshedAttempt = await attemptRepository.getById(attemptId, userId);
-    const recordedAnswers = refreshedAttempt.answers || [];
-    for (const ans of recordedAnswers) {
+    for (const ans of refreshedAttempt.answers || []) {
       if (ans && ans.question_id && !answerMap.has(ans.question_id)) {
         const question = questions.find((q) => q.id === ans.question_id) || ans.questions;
-        answerMap.set(ans.question_id, {
-          ...ans,
-          question,
-        });
+        answerMap.set(ans.question_id, { ...ans, question });
       }
     }
 
-    // 2. Compute accurate score
+    // 3. Score
     let correctCount = 0;
     const wrongAnswers = [];
-
     for (const item of answerMap.values()) {
       if (item.is_correct) {
         correctCount += 1;
@@ -159,151 +154,185 @@ class AttemptService {
 
     const totalQuestions = Math.max(questions.length, answerMap.size, 1);
     const scorePercentage = Math.round((correctCount / totalQuestions) * 100);
-
-    // Save final score in DB
     await attemptRepository.completeAttempt(attemptId, scorePercentage);
 
-    // 3. Process wrong answers with parallelized Gemini RAG Analysis
-    // Prioritize top 3 mistakes for live AI RAG analysis to ensure response is fast (< 6s)
-    const priorityWrong = wrongAnswers.slice(0, 3);
-    const remainingWrong = wrongAnswers.slice(3);
-
-    const diagnoseItemWithAI = async (item) => {
-      try {
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('AI analysis timeout (8s)')), 8000)
-        );
-
-        const ragDiagnosis = await Promise.race([
-          ragService.analyzeMistake({
-            userId,
-            mistake: {
-              question: item.question.question_text,
-              student_answer: item.selected_answer,
-              correct_answer: item.question.correct_answer,
-              topic: item.question.topic || test.subject,
-              subject: test.subject,
-              chapter: test.chapter,
-            },
-          }),
-          timeoutPromise,
-        ]);
-
-        const mistakeRecord = await mistakeRepository.create({
-          user_id: userId,
-          attempt_id: attemptId,
-          question_id: item.question.id,
-          category: ragDiagnosis.category || 'conceptual',
-          reason: ragDiagnosis.reason || `Discrepancy in ${item.question.topic || test.subject}.`,
-          student_answer: item.selected_answer,
-          correct_answer: item.question.correct_answer,
-          confidence: ragDiagnosis.confidence || 0.88,
-        });
-
-        const insightRecord = await insightRepository.create(
-          {
-            user_id: userId,
-            mistake_id: mistakeRecord.id,
-            diagnosis: ragDiagnosis.reason || `Conceptual gap in ${item.question.topic || test.subject}`,
-            explanation: ragDiagnosis.explanation || item.question.explanation || 'Review topic rules.',
-            recommended_action: ragDiagnosis.recommended_action || `Review ${item.question.topic || test.chapter} textbook sections.`,
-          },
-          ragDiagnosis.practice_questions || []
-        );
-
-        mistakeRecord.insight = insightRecord;
-        return mistakeRecord;
-      } catch (err) {
-        logger.warn(`[AttemptService] Using fast curriculum fallback for question ${item.question.id}: ${err.message}`);
-        const mistakeRecord = await mistakeRepository.create({
-          user_id: userId,
-          attempt_id: attemptId,
-          question_id: item.question.id,
-          category: 'conceptual',
-          reason: `Misunderstanding on ${item.question.topic || test.subject}.`,
-          student_answer: item.selected_answer,
-          correct_answer: item.question.correct_answer,
-          confidence: 0.85,
-        });
-
-        const insightRecord = await insightRepository.create(
-          {
-            user_id: userId,
-            mistake_id: mistakeRecord.id,
-            diagnosis: `Core Concept Gap: ${item.question.topic || test.chapter || 'Chapter Topic'}`,
-            explanation: item.question.explanation || 'Review foundational definitions and formulas for this chapter.',
-            recommended_action: `Review lecture notes on ${item.question.topic || test.chapter} and practice related problem sets.`,
-          },
-          [
-            {
-              question_text: `Follow-up drill on ${item.question.topic || test.subject}: What is the foundational rule for this concept?`,
-              options: [
-                item.question.correct_answer,
-                'Empirical observation under non-equilibrium states',
-                'Alternative formulation without boundary condition',
-                'None of the above',
-              ],
-              correct_answer: item.question.correct_answer,
-              explanation: item.question.explanation,
-            },
-          ]
-        );
-
-        mistakeRecord.insight = insightRecord;
-        return mistakeRecord;
-      }
-    };
-
-    // Execute priority diagnoses concurrently in parallel
-    const prioritySettled = await Promise.allSettled(priorityWrong.map((item) => diagnoseItemWithAI(item)));
-    const generatedMistakes = [];
-
-    for (const res of prioritySettled) {
-      if (res.status === 'fulfilled' && res.value) {
-        generatedMistakes.push(res.value);
-      }
+    // 4. Every wrong answer becomes a real mistake row, explicitly pending a
+    //    real diagnosis. Nothing is invented to fill the gap.
+    const pending = [];
+    for (const item of wrongAnswers) {
+      const record = await this.createPendingMistake(userId, attemptId, item, test);
+      pending.push({ mistake: record, item, test });
     }
 
-    // Process any remaining mistakes instantly so response time is immediate
-    for (const item of remainingWrong) {
-      if (!item.question) continue;
-      try {
-        const mistakeRecord = await mistakeRepository.create({
-          user_id: userId,
-          attempt_id: attemptId,
-          question_id: item.question.id,
-          category: 'conceptual',
-          reason: `Discrepancy in ${item.question.topic || test.subject}.`,
-          student_answer: item.selected_answer,
-          correct_answer: item.question.correct_answer,
-          confidence: 0.80,
-        });
+    // 5. Diagnose each one with Gemini through the RAG service. This runs in the
+    //    background so completing a test stays fast; each row moves to
+    //    diagnosed/failed on its own and the UI shows the real state.
+    const diagnosisRun = this.diagnoseAll(pending);
 
-        const insightRecord = await insightRepository.create(
-          {
-            user_id: userId,
-            mistake_id: mistakeRecord.id,
-            diagnosis: `Concept Review: ${item.question.topic || test.chapter}`,
-            explanation: item.question.explanation || 'Review chapter theorems and standard formulas.',
-            recommended_action: `Revisit ${item.question.topic || test.chapter} summary notes.`,
-          },
-          []
-        );
-        mistakeRecord.insight = insightRecord;
-        generatedMistakes.push(mistakeRecord);
-      } catch (err) {
-        logger.error(`[AttemptService] Additional mistake save error:`, err.message);
-      }
+    if (waitForDiagnosis) {
+      await diagnosisRun;
+      const refreshed = await Promise.all(
+        pending.map((entry) => mistakeRepository.getById(entry.mistake.id, userId))
+      );
+      return this.buildResult(attemptId, scorePercentage, totalQuestions, correctCount, refreshed);
     }
 
+    diagnosisRun.catch((err) => {
+      logger.error('[AttemptService] Background diagnosis run failed:', err.message);
+    });
+
+    return this.buildResult(attemptId, scorePercentage, totalQuestions, correctCount, pending.map((p) => p.mistake));
+  }
+
+  buildResult(attemptId, scorePercentage, totalQuestions, correctCount, mistakes) {
+    const diagnosed = mistakes.filter((m) => m && m.diagnosis_status === 'diagnosed').length;
+    const failed = mistakes.filter((m) => m && m.diagnosis_status === 'failed').length;
     return {
       attempt_id: attemptId,
       score: scorePercentage,
       total_questions: totalQuestions,
       correct_answers: correctCount,
       wrong_answers: totalQuestions - correctCount,
-      mistakes: generatedMistakes,
+      mistakes,
+      diagnosis: {
+        total: mistakes.length,
+        diagnosed,
+        failed,
+        pending: mistakes.length - diagnosed - failed,
+      },
     };
+  }
+
+  async createPendingMistake(userId, attemptId, item, test) {
+    const question = item.question || {};
+    const record = await mistakeRepository.create({
+      user_id: userId,
+      attempt_id: attemptId,
+      question_id: question.id,
+      // 'unknown' is the honest category until a real diagnosis arrives.
+      category: 'unknown',
+      reason: null,
+      student_answer: item.selected_answer,
+      correct_answer: question.correct_answer,
+      confidence: null,
+      diagnosis_status: 'pending',
+      diagnosis_error: null,
+    });
+    // Attached for the response only; not a stored column.
+    record.questions = {
+      id: question.id,
+      question_text: question.question_text,
+      options: question.options,
+      correct_answer: question.correct_answer,
+      explanation: question.explanation,
+      topic: question.topic,
+    };
+    return record;
+  }
+
+  async diagnoseAll(entries, concurrency = 2) {
+    const queue = [...entries];
+    const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
+      while (queue.length > 0) {
+        const entry = queue.shift();
+        try {
+          await this.diagnoseMistake(entry);
+        } catch (err) {
+          logger.error(`[AttemptService] Diagnosis bookkeeping failed for mistake ${entry.mistake.id}:`, err.message);
+        }
+      }
+    });
+    await Promise.all(workers);
+  }
+
+  async diagnoseMistake({ mistake, item, test }) {
+    const question = item.question || {};
+    try {
+      const diagnosis = await ragService.analyzeMistake({
+        userId: mistake.user_id,
+        mistake: {
+          question: question.question_text,
+          student_answer: item.selected_answer,
+          correct_answer: question.correct_answer,
+          topic: question.topic || test.subject,
+          subject: test.subject,
+          chapter: test.chapter,
+        },
+      });
+
+      const updated = await mistakeRepository.updateDiagnosis(mistake.id, {
+        category: diagnosis.category,
+        reason: diagnosis.reason,
+        confidence: diagnosis.confidence,
+        diagnosis_status: 'diagnosed',
+        diagnosis_error: null,
+      });
+
+      const insight = await insightRepository.create(
+        {
+          user_id: mistake.user_id,
+          mistake_id: mistake.id,
+          diagnosis: diagnosis.reason,
+          explanation: diagnosis.explanation,
+          recommended_action: diagnosis.recommended_action,
+        },
+        diagnosis.practice_questions || []
+      );
+
+      Object.assign(mistake, updated, { insight, questions: mistake.questions });
+      return mistake;
+    } catch (err) {
+      logger.warn(
+        `[AttemptService] Real AI diagnosis unavailable for question ${question.id}: ${err.message}`
+      );
+      const updated = await mistakeRepository.updateDiagnosis(mistake.id, {
+        diagnosis_status: 'failed',
+        diagnosis_error: err.message,
+      });
+      Object.assign(mistake, updated, { questions: mistake.questions });
+      return mistake;
+    }
+  }
+
+  /**
+   * Re-run the AI diagnosis for one mistake (used by POST /api/mistakes/:id/diagnose).
+   */
+  async retryDiagnosis(mistakeId, userId) {
+    const mistake = await mistakeRepository.getById(mistakeId, userId);
+    if (!mistake) {
+      const err = new Error('Mistake record not found or access denied.');
+      err.statusCode = 404;
+      err.code = 'MISTAKE_NOT_FOUND';
+      throw err;
+    }
+
+    const attempt = await attemptRepository.getById(mistake.attempt_id, userId);
+    const test = await testRepository.getById(attempt.test_id, userId);
+    const question = (test?.questions || []).find((q) => q.id === mistake.question_id)
+      || mistake.questions;
+
+    if (!question) {
+      const err = new Error('The question for this mistake no longer exists.');
+      err.statusCode = 409;
+      err.code = 'QUESTION_NOT_FOUND';
+      throw err;
+    }
+
+    const item = {
+      question,
+      selected_answer: mistake.student_answer,
+    };
+
+    await this.diagnoseMistake({ mistake, item, test });
+
+    const refreshed = await mistakeRepository.getById(mistakeId, userId);
+    if (refreshed && refreshed.diagnosis_status === 'failed') {
+      const err = new Error(refreshed.diagnosis_error || 'The AI diagnosis failed. Please try again.');
+      err.statusCode = 503;
+      err.code = 'AI_DIAGNOSIS_FAILED';
+      throw err;
+    }
+    return refreshed;
   }
 }
 

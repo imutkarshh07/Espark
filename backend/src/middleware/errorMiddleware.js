@@ -18,6 +18,12 @@ const errorMiddleware = (err, req, res, next) => {
     );
   }
 
+  // Handle multer upload errors (file too large, wrong field name)
+  if (err && err.name === 'MulterError') {
+    const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    return errorResponse(res, `Upload rejected: ${err.message}`, 'UPLOAD_REJECTED', statusCode);
+  }
+
   // Handle custom AppError
   const statusCode = err.statusCode || 500;
   const code = err.code || 'INTERNAL_SERVER_ERROR';

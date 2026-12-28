@@ -1,4 +1,5 @@
 const ragService = require('../services/ragService');
+const logger = require('../utils/logger');
 const documentService = require('../services/documentService');
 const { successResponse } = require('../utils/response');
 
@@ -60,13 +61,12 @@ const askDoubt = async (req, res, next) => {
       fileType: req.body.file_type || null,
     });
 
-    // Award 25 study points and 5 mins study duration for doubt resolution
+    // Award 25 study points and 5 mins study duration for doubt resolution.
+    // A failure here must not hide the answer the student just received, but it
+    // is logged instead of being swallowed silently.
     try {
-      const inMemoryStore = require('../repositories/inMemoryStore');
-      if (!inMemoryStore.studyActivities) {
-        inMemoryStore.studyActivities = [];
-      }
-      inMemoryStore.studyActivities.unshift({
+      const activityRepository = require('../repositories/activityRepository');
+      await activityRepository.create({
         id: `act-doubt-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
         user_id: req.user.id,
         type: 'doubt_solved',
@@ -76,9 +76,8 @@ const askDoubt = async (req, res, next) => {
         duration_seconds: 300,
         created_at: new Date().toISOString(),
       });
-      inMemoryStore.save();
     } catch (saveErr) {
-      console.warn('[ragController] Failed to record doubt activity:', saveErr.message);
+      logger.error('[ragController] Failed to record doubt activity:', saveErr.message);
     }
 
     return successResponse(res, result, 200, 'Doubt analyzed and solved successfully');

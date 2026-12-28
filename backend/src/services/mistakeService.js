@@ -1,4 +1,5 @@
 const mistakeRepository = require('../repositories/mistakeRepository');
+const attemptService = require('./attemptService');
 
 class MistakeService {
   async listMistakes(userId, category = null) {
@@ -14,6 +15,11 @@ class MistakeService {
       throw err;
     }
     return mistake;
+  }
+
+  /** Re-run the real AI diagnosis for one mistake. */
+  async retryDiagnosis(id, userId) {
+    return await attemptService.retryDiagnosis(id, userId);
   }
 }
 

@@ -1,6 +1,8 @@
 const { supabaseAdminClient } = require('../config/supabase');
 const inMemoryStore = require('./inMemoryStore');
-const logger = require('../utils/logger');
+const { shouldUseMemoryStore, databaseError } = require('./memoryFallback');
+
+const SCOPE = 'TestRepository';
 
 // Removes duplicate questions based on lowercase, trimmed question text
 function removeDuplicateQuestions(questions) {
@@ -23,25 +25,24 @@ function removeDuplicateQuestions(questions) {
 
 class TestRepository {
   async getByUser(userId) {
-    try {
-      const { data, error } = await supabaseAdminClient
-        .from('tests')
-        .select('*, questions(count)')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-      if (!error && data && data.length > 0) return data;
-    } catch (err) {
-      logger.warn(`[TestRepository] Falling back to in-memory store: ${err.message}`);
+    if (shouldUseMemoryStore(SCOPE)) {
+      return inMemoryStore.tests.filter((t) => t.user_id === userId);
     }
-    // Return all tests available to this user (or global defaults)
-    return inMemoryStore.tests.filter((t) => t.user_id === userId || !t.user_id || t.user_id === '00000000-0000-0000-0000-000000000001');
+
+    const { data, error } = await supabaseAdminClient
+      .from('tests')
+      .select('*, questions(count)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw databaseError(SCOPE, error);
+    return data || [];
   }
 
   async getSeenQuestionTexts(userId) {
     const seen = new Set();
-    try {
-      // 1. Collect from in-memory tests
+
+    if (shouldUseMemoryStore(SCOPE)) {
       for (const t of inMemoryStore.tests) {
         if (t.user_id === userId && Array.isArray(t.questions)) {
           for (const q of t.questions) {
@@ -49,8 +50,11 @@ class TestRepository {
           }
         }
       }
+      return Array.from(seen);
+    }
 
-      // 2. Collect from Supabase if configured
+    {
+      // Collect from the questions of this user's previous tests
       const { data: userTests, error: testErr } = await supabaseAdminClient
         .from('tests')
         .select('id')
@@ -63,56 +67,46 @@ class TestRepository {
           .select('question_text')
           .in('test_id', testIds);
 
-        if (!qErr && qs && qs.length > 0) {
-          for (const q of qs) {
-            if (q && q.question_text) seen.add(q.question_text.trim());
-          }
+        if (qErr) throw qErr;
+        for (const q of qs || []) {
+          if (q && q.question_text) seen.add(q.question_text.trim());
         }
       }
-    } catch (err) {
-      logger.warn(`[TestRepository] Notice while fetching seen question texts: ${err.message}`);
     }
     return Array.from(seen);
   }
 
   async getById(id, userId = null) {
-    try {
-      let query = supabaseAdminClient
-        .from('tests')
-        .select('*, questions(*)')
-        .eq('id', id);
-
-      if (userId) {
-        query = query.eq('user_id', userId);
-      }
-
-      const { data, error } = await query.single();
-      if (!error && data) {
-        if (Array.isArray(data.questions)) {
-          data.questions = removeDuplicateQuestions(data.questions);
-        }
-        return data;
-      }
-    } catch (err) {
-      logger.warn(`[TestRepository] Falling back to in-memory store for test ${id}: ${err.message}`);
-    }
-    const found = inMemoryStore.tests.find((t) => t.id === id);
-    if (found) {
-      if (userId && found.user_id && found.user_id !== userId && found.user_id !== '00000000-0000-0000-0000-000000000001') {
-        return null;
-      }
+    if (shouldUseMemoryStore(SCOPE)) {
+      const found = inMemoryStore.tests.find((t) => t.id === id);
+      if (!found) return null;
+      if (userId && found.user_id && found.user_id !== userId) return null;
       if (Array.isArray(found.questions)) {
         found.questions = removeDuplicateQuestions(found.questions);
       }
       return found;
     }
-    return null;
+
+    let query = supabaseAdminClient
+      .from('tests')
+      .select('*, questions(*)')
+      .eq('id', id);
+
+    if (userId) query = query.eq('user_id', userId);
+
+    const { data, error } = await query.maybeSingle();
+    if (error) throw databaseError(SCOPE, error);
+    if (!data) return null;
+    if (Array.isArray(data.questions)) {
+      data.questions = removeDuplicateQuestions(data.questions);
+    }
+    return data;
   }
 
   async create(testData, questions = []) {
     const uniqueQuestions = removeDuplicateQuestions(questions);
 
-    try {
+    if (!shouldUseMemoryStore(SCOPE)) {
       const { data: test, error: testError } = await supabaseAdminClient
         .from('tests')
         .insert([
@@ -127,7 +121,8 @@ class TestRepository {
         .select()
         .single();
 
-      if (!testError && test) {
+      if (testError) throw databaseError(SCOPE, testError, 'Could not save the test.');
+      if (test) {
         if (uniqueQuestions && uniqueQuestions.length > 0) {
           const questionRecords = uniqueQuestions.map((q) => ({
             test_id: test.id,
@@ -144,17 +139,13 @@ class TestRepository {
             .insert(questionRecords)
             .select();
 
-          if (!qError) {
-            test.questions = removeDuplicateQuestions(insertedQuestions);
-            return test;
-          }
-        } else {
-          test.questions = [];
+          if (qError) throw databaseError(SCOPE, qError, 'Could not save the questions.');
+          test.questions = removeDuplicateQuestions(insertedQuestions);
           return test;
         }
+        test.questions = [];
+        return test;
       }
-    } catch (err) {
-      logger.warn(`[TestRepository] Falling back to in-memory store for create: ${err.message}`);
     }
 
     const newTest = {
@@ -181,24 +172,21 @@ class TestRepository {
   }
 
   async delete(id, userId) {
-    try {
-      const { data, error } = await supabaseAdminClient
-        .from('tests')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', userId)
-        .select()
-        .single();
+    if (shouldUseMemoryStore(SCOPE)) {
+      const idx = inMemoryStore.tests.findIndex((t) => t.id === id && t.user_id === userId);
+      return idx !== -1 ? inMemoryStore.tests.splice(idx, 1)[0] : null;
+    }
 
-      if (!error && data) return data;
-    } catch (err) {
-      logger.warn(`[TestRepository] Falling back to in-memory delete: ${err.message}`);
-    }
-    const idx = inMemoryStore.tests.findIndex((t) => t.id === id);
-    if (idx !== -1) {
-      return inMemoryStore.tests.splice(idx, 1)[0];
-    }
-    return null;
+    const { data, error } = await supabaseAdminClient
+      .from('tests')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select()
+      .maybeSingle();
+
+    if (error) throw databaseError(SCOPE, error, 'Could not delete the test.');
+    return data || null;
   }
 }
 

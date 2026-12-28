@@ -28,64 +28,86 @@ class RAGService {
     }
   }
 
-  async processDocument({ userId, documentId, storagePath, fileName, subject, chapter }) {
+  async processDocument({ userId, documentId, storagePath, fileName, subject, chapter, mimeType }) {
     try {
       logger.info(`[RAGService] Requesting process-document for doc ${documentId} (user: ${userId})`);
-      const response = await this.client.post('/rag/process-document', {
-        user_id: userId,
-        document_id: documentId,
-        storage_path: storagePath,
-        file_name: fileName,
-        subject,
-        chapter,
+      const response = await this.client.post(
+        '/rag/process-document',
+        {
+          user_id: userId,
+          document_id: documentId,
+          storage_path: storagePath,
+          file_name: fileName,
+          mime_type: mimeType || null,
+          subject,
+          chapter,
+        },
+        { timeout: 180000 }
+      );
+      return response.data;
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      const message = typeof detail === 'string'
+        ? detail
+        : detail?.message || err.message || 'RAG document processing failed';
+      logger.error(`[RAGService] Failed to process document ${documentId}: ${message}`);
+      const processingError = new Error(message);
+      processingError.statusCode = err.response?.status || 503;
+      processingError.code = 'RAG_PROCESSING_FAILED';
+      throw processingError;
+    }
+  }
+
+  async deleteDocumentChunks({ userId, documentId }) {
+    try {
+      const response = await this.client.delete(`/rag/documents/${encodeURIComponent(documentId)}`, {
+        params: { user_id: userId },
       });
       return response.data;
     } catch (err) {
-      logger.error(`[RAGService] Failed to process document ${documentId}:`, err.response?.data || err.message);
-      throw new Error(err.response?.data?.detail || err.message || 'RAG document processing failed');
+      logger.error(`[RAGService] Failed to delete chunks for document ${documentId}:`, err.response?.data || err.message);
+      const deleteError = new Error('Could not remove this document from the vector index.');
+      deleteError.statusCode = 503;
+      deleteError.code = 'RAG_DELETE_FAILED';
+      throw deleteError;
     }
   }
 
   async analyzeMistake({ userId, documentIds = [], mistake }) {
     try {
       logger.info(`[RAGService] Requesting mistake analysis for user ${userId}`);
-      const response = await this.client.post('/rag/analyze-mistake', {
-        user_id: userId,
-        document_ids: documentIds,
-        mistake: {
-          question: mistake.question,
-          student_answer: mistake.student_answer,
-          correct_answer: mistake.correct_answer,
-          topic: mistake.topic || 'General',
-          subject: mistake.subject || 'General',
-          chapter: mistake.chapter || 'General',
+      const response = await this.client.post(
+        '/rag/analyze-mistake',
+        {
+          user_id: userId,
+          document_ids: documentIds,
+          mistake: {
+            question: mistake.question,
+            student_answer: mistake.student_answer,
+            correct_answer: mistake.correct_answer,
+            topic: mistake.topic || 'General',
+            subject: mistake.subject || 'General',
+            chapter: mistake.chapter || 'General',
+          },
         },
-      });
+        { timeout: 120000 }
+      );
       return response.data;
     } catch (err) {
-      logger.error('[RAGService] Failed to analyze mistake:', err.response?.data || err.message);
-      // Return structured fallback so system never crashes if Python RAG is temporarily unavailable
-      return {
-        category: 'conceptual',
-        confidence: 0.70,
-        reason: 'Concept misunderstanding based on given answers.',
-        explanation: 'Review the chapter core concepts regarding this question.',
-        recommended_action: 'Practice similar concept questions and review lecture notes.',
-        practice_questions: [
-          {
-            question_text: `Follow-up practice on ${mistake.topic || 'the topic'}: Which principle governs this concept?`,
-            options: [
-              'Fundamental curriculum law and conservation rule',
-              'Non-standard approximation without boundary constants',
-              'Empirical outlier under non-equilibrium state',
-              'None of the above',
-            ],
-            correct_answer: 'Fundamental curriculum law and conservation rule',
-            explanation: 'Remember the primary principle and boundary conditions behind this topic.'
-          }
-        ],
-        sources: []
-      };
+      const upstreamStatus = err.response?.status;
+      const detail = err.response?.data?.detail;
+      const upstreamCode = typeof detail === 'object' ? detail.code : null;
+      const message = typeof detail === 'string'
+        ? detail
+        : detail?.message || 'The AI diagnosis service is unavailable.';
+      logger.error('[RAGService] Mistake analysis failed:', {
+        status: upstreamStatus || null,
+        code: upstreamCode || null,
+      });
+      const diagnosisError = new Error(message);
+      diagnosisError.statusCode = upstreamStatus === 400 ? 400 : 503;
+      diagnosisError.code = upstreamCode || 'AI_DIAGNOSIS_FAILED';
+      throw diagnosisError;
     }
   }
 
@@ -135,7 +157,10 @@ class RAGService {
       return response.data;
     } catch (err) {
       logger.error('[RAGService] Failed to generate practice:', err.response?.data || err.message);
-      return { practice_questions: [] };
+      const practiceError = new Error(err.response?.data?.detail?.message || 'Could not generate practice questions.');
+      practiceError.statusCode = 503;
+      practiceError.code = 'AI_PRACTICE_FAILED';
+      throw practiceError;
     }
   }
 

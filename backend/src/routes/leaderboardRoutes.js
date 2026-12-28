@@ -2,15 +2,17 @@ const express = require('express');
 const authMiddleware = require('../middleware/authMiddleware');
 const profileRepository = require('../repositories/profileRepository');
 const attemptRepository = require('../repositories/attemptRepository');
-const inMemoryStore = require('../repositories/inMemoryStore');
-const { calculateUserStreak, userFocusSessions } = require('./focusRoutes');
+const focusSessionRepository = require('../repositories/focusSessionRepository');
+const activityRepository = require('../repositories/activityRepository');
+const { calculateUserStreak } = require('./focusRoutes');
 const { successResponse } = require('../utils/response');
 
 const router = express.Router();
 router.use(authMiddleware);
 
-// 12 Realistic Peer Scholars across competitive tiers (JEE, NEET, CBSE)
-// Ensures Top 10 is ALWAYS completely populated with high-fidelity student data
+// Sample peer rows used to demonstrate the leaderboard UI. They are not real
+// students: every response marks them with isDemoPeer and the API returns
+// dataSource so the client can label them honestly.
 const seedPeers = [
   { id: 'peer-1', name: 'Aarav Patel', exam: 'JEE', dailyPts: 165, dailyHrs: 2.8, weeklyPts: 980, weeklyHrs: 16.5, monthlyPts: 3850, monthlyHrs: 64.0, streakDays: 18 },
   { id: 'peer-2', name: 'Ananya Roy', exam: 'NEET', dailyPts: 145, dailyHrs: 2.4, weeklyPts: 870, weeklyHrs: 14.8, monthlyPts: 3420, monthlyHrs: 58.0, streakDays: 14 },
@@ -37,23 +39,12 @@ router.get('/', async (req, res, next) => {
     const isWeekly = normalizedPeriod === 'weekly';
     const isMonthly = normalizedPeriod === 'monthly';
 
-    // Fetch user's real completed focus sessions (from Map and inMemoryStore)
-    const directSessions = userFocusSessions.get(currentUserId) || [];
-    const storeSessions = (inMemoryStore.focusSessions || []).filter((s) => s.user_id === currentUserId);
-    const sessionMap = new Map();
-    [...directSessions, ...storeSessions].forEach((s) => sessionMap.set(s.id, s));
-    const allUserSessions = Array.from(sessionMap.values());
-
-    // Fetch user's real completed test attempts
-    let allUserAttempts = [];
-    try {
-      allUserAttempts = await attemptRepository.getByUser(currentUserId);
-    } catch (e) {
-      allUserAttempts = (inMemoryStore.attempts || []).filter((a) => a.user_id === currentUserId);
-    }
-
-    // Fetch user's logged study activities (doubts, drills, practice)
-    const allUserActivities = (inMemoryStore.studyActivities || []).filter((a) => a.user_id === currentUserId);
+    // The current student's real focus sessions, attempts and study activities.
+    const [allUserSessions, allUserAttempts, allUserActivities] = await Promise.all([
+      focusSessionRepository.getByUser(currentUserId),
+      attemptRepository.getByUser(currentUserId),
+      activityRepository.getByUser(currentUserId),
+    ]);
 
     // Period filter window
     const now = Date.now();
@@ -104,7 +95,7 @@ router.get('/', async (req, res, next) => {
 
     const totalSeconds = userFocusSeconds + userTestSeconds + userActivitySeconds;
     const userStudyHours = +(totalSeconds / 3600).toFixed(1);
-    const userStreak = calculateUserStreak(currentUserId);
+    const userStreak = calculateUserStreak(allUserSessions, allUserAttempts);
     const userSessionsCount = filteredSessions.length + filteredAttempts.length + filteredActivities.length;
 
     // Study Score calculation:
@@ -169,6 +160,7 @@ router.get('/', async (req, res, next) => {
         streak: s.streakDays,
         sessions: Math.round(scaledHours * 2),
         isCurrentUser: false,
+        isDemoPeer: true,
       };
     });
 
@@ -196,6 +188,8 @@ router.get('/', async (req, res, next) => {
       top10,
       leaderboard: ranked,
       totalParticipants: ranked.length,
+      // Seed peers are sample rows, not real students.
+      dataSource: 'current-user-recorded+seed-demo-peers',
     });
   } catch (err) {
     next(err);
@@ -208,7 +202,7 @@ router.post('/activity', async (req, res, next) => {
     const userId = req.user.id;
     const { type = 'study', points = 15, durationSeconds = 300, subject = 'General', title = '' } = req.body;
 
-    const activityRecord = {
+    const activityRecord = await activityRepository.create({
       id: `act-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
       user_id: userId,
       type,
@@ -217,13 +211,7 @@ router.post('/activity', async (req, res, next) => {
       points: Number(points) || 15,
       duration_seconds: Number(durationSeconds) || 0,
       created_at: new Date().toISOString(),
-    };
-
-    if (!inMemoryStore.studyActivities) {
-      inMemoryStore.studyActivities = [];
-    }
-    inMemoryStore.studyActivities.unshift(activityRecord);
-    inMemoryStore.save();
+    });
 
     return successResponse(res, { activity: activityRecord }, 201, 'Study activity recorded successfully');
   } catch (err) {

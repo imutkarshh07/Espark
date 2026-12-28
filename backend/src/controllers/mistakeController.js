@@ -20,7 +20,17 @@ const getMistake = async (req, res, next) => {
   }
 };
 
+const retryDiagnosis = async (req, res, next) => {
+  try {
+    const mistake = await mistakeService.retryDiagnosis(req.params.id, req.user.id);
+    return successResponse(res, mistake, 200, 'AI diagnosis completed');
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   listMistakes,
   getMistake,
+  retryDiagnosis,
 };

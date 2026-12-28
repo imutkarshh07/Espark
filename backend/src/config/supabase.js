@@ -1,8 +1,15 @@
 const { createClient } = require('@supabase/supabase-js');
 const config = require('./index');
+const logger = require('../utils/logger');
 
-if (!config.supabase.url) {
-  console.warn('[Supabase] Warning: SUPABASE_URL is not set. Running in limited/mock mode.');
+const isSupabaseConfigured = () => Boolean(config.supabaseConfigured);
+
+if (!isSupabaseConfigured()) {
+  logger.warn(
+    '[Supabase] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not configured. ' +
+      'The API will run on the process-local store: every record is lost on restart. ' +
+      'Set both variables in backend/.env to use Postgres.'
+  );
 }
 
 const isPlaceholderKey = (key) =>
@@ -46,4 +53,5 @@ const supabaseAdminClient = createClient(
 module.exports = {
   supabaseAuthClient,
   supabaseAdminClient,
+  isSupabaseConfigured,
 };
