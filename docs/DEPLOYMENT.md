@@ -17,26 +17,58 @@ This guide details recommended deployment architectures for deploying the three 
 
 ## 2. Environment Variables Checklist
 
+Every value below is a name only. Real values belong in the platform's
+environment settings (or a gitignored `.env` file locally), never in the repo.
+
+`SUPABASE_URL` is `https://<project-ref>.supabase.co`. `SUPABASE_PUBLISHABLE_KEY`
+is the project's publishable key; the legacy anon key works in the same slots.
+`SUPABASE_SERVICE_ROLE_KEY` is the secret service key and must never reach a
+client bundle.
+
 ### Frontend (Vercel / Cloudflare)
 - `VITE_SUPABASE_URL`: Production Supabase URL.
-- `VITE_SUPABASE_PUBLISHABLE_KEY`: Production Supabase publishable anon key.
+- `VITE_SUPABASE_PUBLISHABLE_KEY`: Production Supabase publishable key.
 - `VITE_API_BASE_URL`: Full HTTPS URL of the deployed Node.js backend (e.g. `https://api.studyinsights.com/api`).
 
-### Backend (Render / Railway)
+### Backend (Render / Railway) — `backend/`
 - `NODE_ENV=production`
 - `PORT=5000` (or injected by platform)
 - `SUPABASE_URL`: Production Supabase URL.
-- `SUPABASE_PUBLISHABLE_KEY`: Production anon key.
+- `SUPABASE_PUBLISHABLE_KEY`: Production publishable key (used to verify user access tokens).
 - `SUPABASE_SERVICE_ROLE_KEY`: Secret service-role key (kept private in environment config).
-- `RAG_SERVER_URL`: Private internal VPC or HTTPS URL of the RAG microservice.
-- `FRONTEND_URL`: Production domain of your React frontend (e.g. `https://studyinsights.com`).
+- `JWT_SECRET`: Signing secret for the API's own tokens.
+- `RAG_SERVER_URL`: HTTPS URL of the RAG microservice.
+- `RAG_SERVICE_TOKEN`: Shared secret sent as `x-service-token`. Must match the RAG service's value; the RAG service fails closed (503) without it.
+- `FRONTEND_URL`: Production domain of the React frontend, used to build links.
+- `CORS_ORIGIN`: Comma-separated browser origins allowed to call the API.
+- `STORAGE_BUCKET=study-documents`: Private Storage bucket for uploaded documents.
+- Optional: `LOCAL_STORAGE_DIR` (development only, filesystem storage instead of Storage), `MAX_UPLOAD_BYTES`.
 
-### RAG Microservice (Render / Cloud Run)
+### RAG Microservice (Render / Cloud Run) — `rag-server/`
 - `ENVIRONMENT=production`
 - `PORT=8000`
 - `GEMINI_API_KEY`: Production Google AI Gemini API key.
 - `GEMINI_MODEL=gemini-flash-latest`
-- `CHROMA_PATH=/var/data/chroma` (mount a persistent disk if deploying on Render/Fly.io).
+- `SUPABASE_URL`: Production Supabase URL (pgvector store + Storage).
+- `SUPABASE_SERVICE_ROLE_KEY`: Same secret service-role key as the backend.
+- `STORAGE_BUCKET=study-documents`: Must match the backend's bucket.
+- `RAG_SERVICE_TOKEN`: Must match the backend's value.
+- `BACKEND_ORIGIN`: The backend's origin, for CORS.
+- `CHROMA_PATH=/var/data/chroma` (only when running without Supabase; mount a persistent disk if deploying on Render/Fly.io).
+
+### Mobile app (Expo / EAS Build) — `my-app/`
+`EXPO_PUBLIC_*` values are inlined into the APK at build time, so they are public:
+use the publishable key, never the service-role key.
+
+- `EXPO_PUBLIC_SUPABASE_URL`: Production Supabase URL.
+- `EXPO_PUBLIC_SUPABASE_ANON_KEY`: Production publishable key.
+- `EXPO_PUBLIC_API_URL`: The backend's API base, e.g. `https://<backend>.onrender.com/api`.
+
+For local builds these come from `my-app/.env` (gitignored). For EAS Build they
+come from EAS environment variables for the `preview` and `production`
+environments (`eas env:set ... --environment production`), which the profiles in
+`eas.json` select with their `environment` field. `eas.json` itself carries no
+Supabase values.
 
 ---
 

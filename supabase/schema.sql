@@ -172,6 +172,23 @@ CREATE TABLE IF NOT EXISTS public.study_activities (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- ------------------------------------------------------------------------------
+-- 12. COLUMNS ADDED AFTER THE FIRST RELEASE (brings an older project up to date)
+-- ------------------------------------------------------------------------------
+-- CREATE TABLE IF NOT EXISTS does nothing to a table that already exists, so a
+-- project created from an earlier version of this file never gains a column that
+-- was added later. These statements are additive: on a fresh project the CREATE
+-- TABLE above already made the column and they are no-ops.
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS chunks_indexed INT NOT NULL DEFAULT 0;
+
+ALTER TABLE public.mistakes
+    ADD COLUMN IF NOT EXISTS diagnosis_status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (diagnosis_status IN ('pending', 'diagnosed', 'failed'));
+
+ALTER TABLE public.mistakes
+    ADD COLUMN IF NOT EXISTS diagnosis_error TEXT;
+
 -- ==============================================================================
 -- INDEXES FOR HIGH PERFORMANCE
 -- ==============================================================================
