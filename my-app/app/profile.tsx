@@ -15,6 +15,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Theme } from '../constants/Theme';
 import { useAppTheme } from '../context/ThemeContext';
 import { AppHeader } from '../components/AppHeader';
+import { InlineNotice } from '../components/InlineNotice';
 import { studyService } from '../services/studyService';
 import { authService } from '../services/authService';
 import { safeStorage } from '../services/safeStorage';
@@ -110,16 +111,19 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState<boolean>(false);
   const [strategyIndex, setStrategyIndex] = useState<number>(0);
   const [targetIntakeYear, setTargetIntakeYear] = useState<number>(new Date().getFullYear() + 1);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadProfile() {
       try {
         const [profile, attempts, currentUser, focusStats] = await Promise.all([
           studyService.getProfile().catch(() => null),
-          studyService.listAttempts().catch(() => []),
+          studyService.listAttempts().catch(() => null),
           authService.getCurrentUser().catch(() => null),
           studyService.getFocusStats().catch(() => null),
         ]);
+        // A failed load must not look like a fresh profile.
+        setProfileNotice(profile || attempts ? null : 'Your profile could not be loaded just now.');
         if (currentUser?.email) {
           setEmail(currentUser.email);
           setIsDemoUser(Boolean((currentUser as any)?.isDemo || currentUser.email.includes('demo')));
@@ -161,8 +165,9 @@ export default function ProfileScreen() {
             setTargetIntakeYear(yr);
           }
         }
-      } catch (err) {
+      } catch (err: any) {
         console.warn('[Profile] Error loading profile:', err);
+        setProfileNotice(err?.message || 'Your profile could not be loaded just now.');
       }
     }
     loadProfile();
@@ -191,11 +196,11 @@ export default function ProfileScreen() {
       if (updated?.name) setName(updated.name);
       if (updated?.exam) setExam(updated.exam);
       setIsEditing(false);
-    } catch (e) {
+    } catch (e: any) {
+      // Keep the edit open and say what happened: silently reverting the typed
+      // name looks like the app ignored the student.
       console.warn('[Profile] Save failed:', e);
-      setName(editName);
-      setExam(editExam);
-      setIsEditing(false);
+      setProfileNotice(e?.message || 'Your changes could not be saved. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -211,8 +216,10 @@ export default function ProfileScreen() {
     setEditExam(nextExam);
     try {
       await studyService.updateProfile({ exam: nextExam });
-    } catch (e) {
+      setProfileNotice(null);
+    } catch (e: any) {
       console.warn('[Profile] Cycle exam update failed:', e);
+      setProfileNotice(e?.message || 'Your exam could not be saved. Please try again.');
     }
   };
 
@@ -277,6 +284,10 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {profileNotice ? (
+          <InlineNotice message={profileNotice} onRetry={() => setProfileNotice(null)} retryLabel="Dismiss" />
+        ) : null}
+
         {/* User Identity Card */}
         <View style={[styles.identityCard, { backgroundColor: colors.surfaceContainerLowest, borderColor: colors.outlineVariant }]}>
           <View style={styles.glowCircle1} />
