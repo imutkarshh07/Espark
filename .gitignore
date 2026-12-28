@@ -10,6 +10,7 @@
 **/.venv/
 **/venv-*/
 frontend/dist/
+my-app/.expo/
 
 # Python caches
 **/__pycache__/
@@ -17,9 +18,11 @@ frontend/dist/
 .pytest_cache/
 **/.temp/
 
-# Local generated data
-rag-server/data/chroma/
-gradle_full_log.txt
+# Local generated data (never commit runtime state or vector indexes)
+rag-server/data/
+backend/.local-storage/
+backend/src/data/*.json
+*.sqlite3
 
 # OS files and archives
 .DS_Store

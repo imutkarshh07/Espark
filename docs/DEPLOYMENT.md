@@ -35,7 +35,7 @@ This guide details recommended deployment architectures for deploying the three 
 - `ENVIRONMENT=production`
 - `PORT=8000`
 - `GEMINI_API_KEY`: Production Google AI Gemini API key.
-- `GEMINI_MODEL=gemini-3.8-flash`
+- `GEMINI_MODEL=gemini-flash-latest`
 - `CHROMA_PATH=/var/data/chroma` (mount a persistent disk if deploying on Render/Fly.io).
 
 ---

@@ -23,7 +23,7 @@ graph TD
     subgraph AI & Retrieval Microservice
         PythonRAG["Python FastAPI RAG Server :8000"]
         ChromaStore[("ChromaDB Vector Store")]
-        GeminiLLM["Google Gemini API (gemini-3.8-flash)"]
+        GeminiLLM["Google Gemini API (gemini-flash-latest)"]
     end
 
     ReactApp -->|1. Authenticate / Session| SupaAuth
@@ -69,24 +69,26 @@ graph TD
 4. **Token Verification**: Node.js `authMiddleware` validates the token with `supabase.auth.getUser(token)`.
 5. **Context Binding**: The verified user ID is bound to `req.user.id`. Client-provided user IDs are strictly ignored.
 
-### B. PDF Document Upload & Ingestion Flow
-1. **Storage Upload**: React uploads the original PDF directly to the private Supabase Storage bucket `study-documents` under `user_id/document_id/filename.pdf`.
-2. **Metadata Registration**: React notifies the Node.js backend (`POST /api/documents`).
-3. **PostgreSQL Record**: Node records document metadata in the `documents` table with status `pending`.
-4. **Async RAG Dispatch**: Node asynchronously dispatches `POST /rag/process-document` to the Python RAG microservice.
-5. **Text Extraction & Chunking**: Python extracts text page-by-page, generates sliding-window semantic chunks with rich metadata (`user_id`, `document_id`, `subject`, `chapter`, `page`, `chunk_id`).
-6. **Vector Indexing**: Python calculates dense embeddings and indexes vectors in ChromaDB.
-7. **Status Update**: Upon completion, Node updates the document status to `completed`.
+### B. Document Upload & Ingestion Flow
+1. **Upload**: the web app posts the file to `POST /api/documents/upload` (multipart). The backend validates type (PDF/TXT/MD) and size, then writes the bytes to document storage (Supabase Storage, or `LOCAL_STORAGE_DIR` in development) at `user_id/document_id/filename`.
+2. **Registration**: Node records the document in `documents` with status `pending`.
+3. **RAG Dispatch**: Node calls `POST /rag/process-document` with the storage path and mime type.
+4. **Read the real file**: the RAG service downloads those bytes from the same storage and extracts page text. A file with no extractable text fails; nothing is indexed in its place.
+5. **Chunking**: sliding-window chunks carry `user_id`, `document_id`, `file_name`, `subject`, `chapter`, `page`, `chunk_index`, `chunk_id`.
+6. **Embedding and indexing**: `sentence-transformers` (all-MiniLM-L6-v2, 384-d) embeddings are written to ChromaDB or Supabase pgvector, and the chunk count is read back to verify the write.
+7. **Status**: Node stores `status` (`completed`/`failed`), `chunks_indexed` and `processing_error`, and the client shows exactly that.
+
+The legacy path (`POST /api/documents` after a direct browser-to-Supabase-Storage upload) is still supported, but the backend now verifies the object exists before creating the row.
 
 ### C. Test Submission & AI Mistake Diagnosis Flow
 1. **Attempt Submission**: Student finishes a test in React and calls `POST /api/attempts/:id/complete`.
 2. **Grading**: Node.js grades each answer against the correct answer key in the database and computes the overall percentage score.
 3. **Wrong Answer Detection**: Incorrect answers are identified.
-4. **RAG Context Retrieval**: For each error, Node invokes Python `POST /rag/analyze-mistake`.
-5. **Tenant-Isolated Search**: Python queries ChromaDB using `where={"user_id": user_id}` so only the student's authorized study materials are searched.
-6. **Gemini Diagnostic Prompting**: Retrieved textbook context, the question, student answer, and correct answer are supplied to `gemini-3.8-flash`.
-7. **Structured Validation**: Gemini outputs structured JSON categorizing the error (`conceptual`, `careless`, `time_pressure`, `memory`, `calculation`), explaining the discrepancy, and generating adaptive practice drills.
-8. **Storage & Feedback**: Node saves the mistake, insight, and practice questions in PostgreSQL, returning the complete diagnostic report to React.
+4. **Mistake rows first**: every wrong answer is stored immediately with `diagnosis_status = 'pending'`, `category = 'unknown'`, `reason = NULL`. The response is fast and contains no invented content.
+5. **Background diagnosis**: Node diagnoses the pending rows (2 at a time) through Python `POST /rag/analyze-mistake`.
+6. **Tenant-isolated retrieval**: Python queries the vector store with `where={"user_id": user_id}`, so only the student's own material is searched.
+7. **Gemini**: retrieved chunks, the question, the student's answer and the correct answer go to `gemini-flash-latest`, which must return `category`, `confidence`, `reason`, `explanation`, `recommended_action` and practice questions. A response missing any required field is rejected.
+8. **Outcome**: success stores the diagnosis and insight (`diagnosed`); failure stores `diagnosis_status = 'failed'` plus `diagnosis_error` and no insight. `POST /api/mistakes/:id/diagnose` retries a failed row.
 
 ---
 

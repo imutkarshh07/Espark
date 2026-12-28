@@ -18,7 +18,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        sync: false                 # set to: gemini-3.8-flash (or whichever model)
+        sync: false                 # set to: gemini-flash-latest (or whichever model)
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY

@@ -1,10 +1,14 @@
 -- ==============================================================================
--- STUDY INSIGHTS / ESPARK - SUPABASE POSTGRESQL SCHEMA & INITIAL SETUP
+-- ESPARK / STUDY INSIGHTS - SUPABASE POSTGRESQL SCHEMA
 -- ==============================================================================
+-- This file is the single source of truth for the database schema. docs/DATABASE.md
+-- documents it and does not duplicate the DDL, so the two cannot drift.
+--
 -- Instructions:
--- 1. Open your Supabase Dashboard: https://supabase.com/dashboard/project/cbotvfgzvvfrbvsoyiqz
--- 2. Go to the "SQL Editor" on the left sidebar.
--- 3. Click "New Query", paste the entire contents of this file, and click "Run".
+-- 1. Open your Supabase Dashboard -> SQL Editor -> New query.
+-- 2. Paste the entire contents of this file and click "Run".
+-- 3. Storage -> New bucket -> "study-documents", Private.
+-- The script is idempotent: re-running it after an update applies the new objects.
 -- ==============================================================================
 
 -- Enable UUID extension
@@ -35,6 +39,7 @@ CREATE TABLE IF NOT EXISTS public.documents (
     mime_type TEXT DEFAULT 'application/pdf',
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
     processing_error TEXT,
+    chunks_indexed INT NOT NULL DEFAULT 0,
     subject TEXT DEFAULT 'General',
     chapter TEXT DEFAULT 'General',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -104,7 +109,13 @@ CREATE TABLE IF NOT EXISTS public.mistakes (
     reason TEXT,
     student_answer TEXT NOT NULL,
     correct_answer TEXT NOT NULL,
-    confidence NUMERIC(4,3) DEFAULT 0.000,
+    confidence NUMERIC(4,3),
+    -- 'pending'  : waiting for the AI diagnosis
+    -- 'diagnosed': category/reason/confidence come from Gemini
+    -- 'failed'   : the AI diagnosis failed; reason stays NULL (never a template)
+    diagnosis_status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (diagnosis_status IN ('pending', 'diagnosed', 'failed')),
+    diagnosis_error TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -133,6 +144,34 @@ CREATE TABLE IF NOT EXISTS public.practice_questions (
     explanation TEXT
 );
 
+-- ------------------------------------------------------------------------------
+-- 10. FOCUS SESSIONS (study timer records)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.focus_sessions (
+    id TEXT PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    duration_seconds INT NOT NULL DEFAULT 0,
+    duration_minutes INT NOT NULL DEFAULT 0,
+    subject TEXT DEFAULT 'General',
+    completed BOOLEAN NOT NULL DEFAULT true,
+    timer_option TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ------------------------------------------------------------------------------
+-- 11. STUDY ACTIVITIES (doubt solving, revisions and other point-earning work)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.study_activities (
+    id TEXT PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    type TEXT NOT NULL DEFAULT 'study',
+    title TEXT,
+    subject TEXT DEFAULT 'General',
+    points INT NOT NULL DEFAULT 0,
+    duration_seconds INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- ==============================================================================
 -- INDEXES FOR HIGH PERFORMANCE
 -- ==============================================================================
@@ -150,6 +189,9 @@ CREATE INDEX IF NOT EXISTS idx_mistakes_category ON public.mistakes(category);
 CREATE INDEX IF NOT EXISTS idx_insights_user ON public.insights(user_id);
 CREATE INDEX IF NOT EXISTS idx_insights_mistake ON public.insights(mistake_id);
 CREATE INDEX IF NOT EXISTS idx_practice_questions_insight ON public.practice_questions(insight_id);
+CREATE INDEX IF NOT EXISTS idx_mistakes_diagnosis_status ON public.mistakes(diagnosis_status);
+CREATE INDEX IF NOT EXISTS idx_focus_sessions_user ON public.focus_sessions(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_study_activities_user ON public.study_activities(user_id, created_at);
 
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
@@ -163,6 +205,8 @@ ALTER TABLE public.answers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mistakes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.insights ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.practice_questions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.focus_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_activities ENABLE ROW LEVEL SECURITY;
 
 -- 1. Profiles RLS
 DROP POLICY IF EXISTS "Users can view their own profile" ON public.profiles;
@@ -317,6 +361,28 @@ CREATE POLICY "Users can insert practice questions for their insights"
             WHERE insights.id = practice_questions.insight_id AND insights.user_id = auth.uid()
         )
     );
+
+-- 10. Focus sessions RLS
+DROP POLICY IF EXISTS "Users can view their own focus sessions" ON public.focus_sessions;
+CREATE POLICY "Users can view their own focus sessions"
+    ON public.focus_sessions FOR SELECT
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert their own focus sessions" ON public.focus_sessions;
+CREATE POLICY "Users can insert their own focus sessions"
+    ON public.focus_sessions FOR INSERT
+    WITH CHECK (auth.uid() = user_id);
+
+-- 11. Study activities RLS
+DROP POLICY IF EXISTS "Users can view their own study activities" ON public.study_activities;
+CREATE POLICY "Users can view their own study activities"
+    ON public.study_activities FOR SELECT
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert their own study activities" ON public.study_activities;
+CREATE POLICY "Users can insert their own study activities"
+    ON public.study_activities FOR INSERT
+    WITH CHECK (auth.uid() = user_id);
 
 -- ==============================================================================
 -- AUTOMATIC PROFILE CREATION TRIGGER (FOR GOOGLE & EMAIL SIGNUPS)

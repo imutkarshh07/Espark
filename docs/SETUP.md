@@ -1,41 +1,86 @@
-# Local Development Setup Guide
+# Local Development Setup
 
-Follow this guide to run the complete **Study Insights** stack locally with your **React Native Expo Mobile App**.
-
----
-
-## 1. Prerequisites
-
-- **Node.js**: v18.0.0 or higher (`node --version`)
-- **npm**: v9.0.0 or higher (`npm --version`)
-- **Python**: v3.10 to v3.14 (`python --version`)
-- **Expo CLI / Expo Go**: Installed on iOS/Android device or emulator
-- **Supabase Project**: Free tier project at [supabase.com](https://supabase.com)
+Runs the whole stack on macOS, Linux or Windows. Node 18+, Python 3.10–3.12, npm 9+.
 
 ---
 
-## 2. Port & Endpoint Mapping
+## 1. Ports
 
-| Service | Port / Protocol | Local URL |
+| Service | Port | URL |
 |---|---|---|
-| **Mobile App (React Native Expo)** | Metro / `8081` | `npx expo start` in `my-app/` |
-| **Node.js Express Backend** | `5000` | `http://localhost:5000/api` |
-| **Python FastAPI RAG Server** | `8000` | `http://localhost:8000` |
-| **Web Portal (Optional)** | `5173` | `http://localhost:5173` |
+| Node API | `5000` | `http://localhost:5000/api` |
+| RAG service | `8000` | `http://localhost:8000` |
+| Web app | `5173` | `http://localhost:5173` |
+| Expo bundler | `8081` | `npx expo start` |
+
+The API port is `PORT` (default **5000**). Keep the web/mobile `API_URL` on the same port.
 
 ---
 
-## 3. Database & Storage Initialization (Supabase)
+## 2. Database and storage (Supabase)
 
-1. Open your **Supabase Dashboard** $\rightarrow$ **SQL Editor**.
-2. Copy and paste the entire script from [`docs/DATABASE.md`](file:///c:/appy/docs/DATABASE.md).
-3. Click **Run** to execute the migrations (creates tables, foreign keys, indexes, and RLS policies).
-4. Go to **Storage** $\rightarrow$ Click **New bucket**.
-5. Create a bucket named `study-documents` and set it to **Private**.
+1. Supabase Dashboard → **SQL Editor** → New query.
+2. Paste all of [`supabase/schema.sql`](../supabase/schema.sql) and click **Run**. It is idempotent and also contains the `ALTER TABLE` statements that upgrade an older database (new columns, `document_chunks`, `match_document_chunks`, `focus_sessions`, `study_activities`).
+3. **Storage** → New bucket → name `study-documents` → **Private**.
+
+That file is the only schema source; `docs/DATABASE.md` documents it rather than duplicating the DDL.
 
 ---
 
-## 4. Backend Setup (Node.js)
+## 3. RAG service (`rag-server/`)
+
+```bash
+cd rag-server
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+`rag-server/.env`:
+
+```env
+PORT=8000
+ENVIRONMENT=development
+
+# Gemini
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-flash-latest
+
+# Shared secret with the Node backend (required, the service fails closed)
+# openssl rand -hex 32
+RAG_SERVICE_TOKEN=the-same-value-as-backend
+
+# Document storage: Supabase Storage in production ...
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+STORAGE_BUCKET=study-documents
+
+# ... or local disk for development without Supabase (absolute path recommended)
+# LOCAL_STORAGE_DIR=/absolute/path/to/espark/backend/.local-storage
+
+# Vector store
+CHROMA_PATH=./data/chroma
+EMBEDDING_MODEL_NAME=all-MiniLM-L6-v2
+
+# Development only: allow the non-semantic hash embedding / in-memory chunk list
+# when chromadb or sentence-transformers are missing. Default false = fail loudly.
+ALLOW_DEGRADED_FALLBACK=false
+```
+
+Start it:
+
+```bash
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+`pip install -r requirements.txt` installs `chromadb` and `sentence-transformers`; the first start downloads the 90 MB `all-MiniLM-L6-v2` model. If either package is missing the service refuses to start (unless `ALLOW_DEGRADED_FALLBACK=true`) instead of silently indexing with a word-hash vector.
+
+Check `GET /health`: it reports the real `vector_store`, `embedding_backend` and `document_storage` in use, and `degraded: true` if any fallback is active.
+
+---
+
+## 4. API (`backend/`)
 
 ```bash
 cd backend
@@ -43,87 +88,90 @@ npm install
 cp .env.example .env
 ```
 
-Configure `backend/.env`:
+`backend/.env`:
+
 ```env
 NODE_ENV=development
 PORT=5000
+
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+
 RAG_SERVER_URL=http://localhost:8000
+RAG_SERVICE_TOKEN=the-same-value-as-rag-server   # required, the RAG service returns 503 without it
+
 FRONTEND_URL=http://localhost:5173
+
+# Document storage. With Supabase configured, uploads go to Supabase Storage.
+# Without it, set LOCAL_STORAGE_DIR (same directory the RAG service reads):
+# LOCAL_STORAGE_DIR=./.local-storage
+# STORAGE_BUCKET=study-documents
 ```
 
-Start the backend in development mode:
 ```bash
+npm run dev     # nodemon
+npm test        # Jest + Supertest
+```
+
+Without `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` the API runs on a process-local store and logs a warning at boot; records are lost on restart and `/api/health` reports `database: "process-memory"`. That mode is for development only.
+
+---
+
+## 5. Web app (`frontend/`)
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
 npm run dev
 ```
 
-Run backend automated tests:
-```bash
-npm test
-```
+`frontend/.env`:
 
----
-
-## 5. RAG Microservice Setup (Python)
-
-```bash
-cd rag-server
-python -m venv venv
-
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-Configure `rag-server/.env`:
 ```env
-PORT=8000
-ENVIRONMENT=development
-GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODEL=gemini-3.8-flash
-CHROMA_PATH=./data/chroma
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+VITE_API_BASE_URL=http://localhost:5000/api
 ```
 
-Start the RAG server:
-```bash
-uvicorn app.main:app --reload --port 8000
-```
-
-Run RAG tests:
-```bash
-python -m unittest tests/test_standalone.py
-```
+The Supabase URL and key are read from the environment only; the app throws a clear error at boot if they are missing.
 
 ---
 
-## 6. Mobile App Setup (React Native Expo in `my-app/`)
+## 6. Mobile app (`my-app/`)
 
 ```bash
 cd my-app
-npm install
 cp .env.example .env
-```
-
-Configure `my-app/.env`:
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://cbotvfgzvvfrbvsoyiqz.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_whLK4F5JWgYWSxSVVu3T8A_w9Atcn2c
-EXPO_PUBLIC_API_URL=http://localhost:5000/api
-```
-
-Start the Expo bundler:
-```bash
+npm install
 npx expo start
 ```
 
-### Running on Devices:
-- **Android Emulator**: Press **`a`** in the terminal (automatically routes to `http://10.0.2.2:5000/api`).
-- **iOS Simulator**: Press **`i`** in the terminal.
-- **Physical Phone**: Scan the terminal QR code using **Expo Go** (ensure phone and PC are on the same Wi-Fi network).
-- **Web Preview**: Press **`w`** in the terminal.
+`my-app/.env`:
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-publishable-key
+EXPO_PUBLIC_API_URL=http://localhost:5000/api   # Android emulator: http://10.0.2.2:5000/api
+```
+
+---
+
+## 7. Both services at once
+
+```bash
+npm run start:services      # root: starts uvicorn on 8000 and the API on 5000
+```
+
+On Windows this uses `python`, elsewhere `python3`; override with `PYTHON=...`.
+
+---
+
+## 8. Troubleshooting
+
+- **`Service authentication is not configured` (503)**: `RAG_SERVICE_TOKEN` is empty in `rag-server/.env`.
+- **401 from the RAG service**: the two `RAG_SERVICE_TOKEN` values differ.
+- **`Document storage is not configured` (503)**: set `SUPABASE_*` or `LOCAL_STORAGE_DIR` in both services, pointing at the same place.
+- **Upload returns `status: failed`**: read `processing_error` — a scanned PDF with no text layer, or a file type other than PDF/TXT/MD.
+- **`match_document_chunks failed`**: re-run `supabase/schema.sql`; the function or `document_chunks` table is missing.

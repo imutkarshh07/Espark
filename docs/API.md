@@ -85,8 +85,12 @@ Updates profile information.
 #### `GET /api/documents`
 Lists all study documents uploaded by the authenticated user.
 
+#### `POST /api/documents/upload`
+Uploads a file and indexes it. `multipart/form-data` with `file` (PDF, TXT or MD, up to 25 MB), optional `subject` and `chapter`.
+Returns `201` with the document, whose `status` is `completed` (with `chunks_indexed`) or `failed` (with `processing_error`). Rejected types return `400 DOCUMENT_TYPE_UNSUPPORTED`; a file that cannot be read returns `status: "failed"` and a message.
+
 #### `POST /api/documents`
-Registers document metadata and queues RAG ingestion.
+Registers metadata for a file the client already uploaded to storage, then processes it in the background. Returns `400 DOCUMENT_UPLOAD_MISSING` if the object is not in storage.
 - **Body:**
   ```json
   {
@@ -103,7 +107,7 @@ Registers document metadata and queues RAG ingestion.
 Retrieves single document metadata.
 
 #### `DELETE /api/documents/:id`
-Deletes the document from PostgreSQL and Supabase Storage.
+Deletes the document's vectors first (so it cannot be cited), then the stored file and the row. Returns `503 RAG_DELETE_FAILED` if the vector delete fails.
 
 ---
 
@@ -208,18 +212,27 @@ Internal RPC endpoints invoked by the Node.js backend.
 ### `GET /health`
 Returns microservice health and vector store status.
 
+Every `/rag/*` endpoint requires the `x-service-token` header matching `RAG_SERVICE_TOKEN`; a missing or wrong token is `401`, an unconfigured token is `503`.
+
 ### `POST /rag/process-document`
+Reads the stored file and indexes its real text.
 - **Body:**
   ```json
   {
     "user_id": "student-uuid",
     "document_id": "doc-uuid",
-    "storage_path": "path/in/supabase",
+    "storage_path": "student-uuid/doc-uuid/notes.pdf",
     "file_name": "notes.pdf",
+    "mime_type": "application/pdf",
     "subject": "Physics",
     "chapter": "Motion"
   }
   ```
+- **Response:** `{ "status": "completed", "document_id": "...", "chunks_indexed": 42, "pages": 6, "characters": 18421, "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2", "vector_store": "chromadb" }`
+- **Errors:** `422` when the file is missing, empty, unsupported or has no extractable text; `503` when storage or the vector store is unavailable. A placeholder is never indexed.
+
+### `DELETE /rag/documents/{document_id}?user_id=...`
+Deletes that user's chunks for the document.
 
 ### `POST /rag/analyze-mistake`
 - **Body:**

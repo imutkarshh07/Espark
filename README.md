@@ -1,93 +1,91 @@
-# Study Insights 🎓
+# ESpark (Study Insights)
 
-An AI-powered academic evaluation and cognitive diagnostic platform combining **React Native Expo (Mobile)**, **Node.js Express Backend**, **Supabase PostgreSQL & Storage**, and an independent **Python FastAPI RAG Microservice** powered by **ChromaDB** and **Google Gemini API**.
+An AI-powered academic evaluation and cognitive diagnostic platform: a **React Native Expo** mobile app, a **React + Vite** web app, a **Node.js/Express** API, a **Python FastAPI RAG microservice**, and **Supabase Postgres + Storage**.
 
----
-
-## 🏛️ System Architecture
-
-- **Mobile App (`my-app/`)**: Full-featured **React Native Expo** mobile application with custom tabs (`(tabs)/index.tsx`, `insights.tsx`, `mistakes.tsx`, `more.tsx`), interactive test quiz runner (`quiz.tsx`), study focus mode (`focus.tsx`), and student profile (`profile.tsx`). Connected to Supabase Auth (`AsyncStorage`) and Node.js REST APIs.
-- **Web App (`frontend/`)**: Modern React + Vite web application for desktop access.
-- **Main Backend (`backend/`)**: Production-ready Node.js + Express.js layered backend (`route -> controller -> service -> repository -> Supabase`) with strict auth middleware, multi-tenant isolation, rate limiting, and RAG orchestration on Port 5000.
-- **AI RAG Microservice (`rag-server/`)**: Dedicated Python FastAPI service handling PDF text extraction, sliding-window semantic chunking, dense embeddings, persistent ChromaDB vector indexing with strict tenant isolation, and cognitive mistake diagnosis using Google Gemini (`gemini-3.8-flash`) on Port 8000.
-- **Database & Storage (Supabase)**: Pure PostgreSQL datastore (zero MongoDB) with Row-Level Security (RLS) policies and private S3-compatible bucket `study-documents`.
+The rule the code follows: nothing is presented as real that was not produced by a real model or a real file. Documents are indexed from their actual text, every mistake diagnosis comes from Gemini or is explicitly marked as failed, and every fallback is either loud or a hard error.
 
 ---
 
-## 🔌 Port Mapping & Endpoints
+## Architecture
 
-| Component | Target / Port | Address / Command |
+- **Mobile app (`my-app/`)**: Expo Router screens for dashboard, tests, mistakes, insights, focus mode and doubt solving. Talks to the API with a Supabase access token.
+- **Web app (`frontend/`)**: React + Vite portal (documents, tests, mistakes, profile).
+- **API (`backend/`)**: `route -> controller -> service -> repository -> Supabase`, helmet, rate limits, Supabase JWT verification, per-user filtering and RLS.
+- **RAG service (`rag-server/`)**: FastAPI. Reads the uploaded file from document storage, extracts text (PDF/TXT/Markdown), chunks it, embeds it with `sentence-transformers` (all-MiniLM-L6-v2, 384-d), indexes it in ChromaDB or Supabase pgvector, and diagnoses mistakes with Gemini.
+- **Database**: Supabase Postgres. `supabase/schema.sql` is the single source of truth for tables, indexes and RLS policies.
+
+## Ports
+
+| Component | Port | Command |
 |---|---|---|
-| **Mobile App (Expo)** | Metro Bundler | `cd my-app && npx expo start` |
-| **Node.js Express Backend** | `5000` | `http://localhost:5000/api` |
-| **Python RAG Microservice** | `8000` | `http://localhost:8000` |
-| **Web Portal (Optional)** | `5173` | `http://localhost:5173` |
+| Node API | `5000` | `cd backend && npm run dev` |
+| RAG service | `8000` | `cd rag-server && python -m uvicorn app.main:app --reload --port 8000` |
+| Web app | `5173` | `cd frontend && npm run dev` |
+| Expo bundler | `8081` | `cd my-app && npx expo start` |
 
----
+## Quick start
 
-## 🚀 Quick Start (Local Development)
+Full detail in [docs/SETUP.md](docs/SETUP.md).
 
-### 1. Database Setup
-Open your Supabase SQL Editor and execute the schema script located in [`docs/DATABASE.md`](file:///c:/appy/docs/DATABASE.md). Then create a private storage bucket named `study-documents`.
-
-### 2. Start Node.js Backend (Port 5000)
 ```bash
+# 1. Database: paste supabase/schema.sql into the Supabase SQL editor, then
+#    create a private Storage bucket named "study-documents".
+
+# 2. API
 cd backend
+cp .env.example .env      # fill SUPABASE_*, RAG_SERVICE_TOKEN
 npm install
 npm run dev
-```
 
-### 3. Start Python RAG Microservice (Port 8000)
-```bash
+# 3. RAG service
 cd rag-server
-python -m venv venv
-venv\Scripts\activate      # On Windows
-# source venv/bin/activate # On macOS/Linux
+cp .env.example .env      # same RAG_SERVICE_TOKEN, GEMINI_API_KEY, storage config
+python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --port 8000
+
+# 4. Web app
+cd frontend
+cp .env.example .env
+npm install && npm run dev
 ```
 
-### 4. Start React Native Expo Mobile App (`my-app`)
+`npm run start:services` (root) launches the API and the RAG service together on macOS, Linux and Windows.
+
+## Document ingestion
+
+`POST /api/documents/upload` (multipart `file`, plus `subject` and `chapter`) stores the file and indexes it synchronously:
+
+- Supported: **PDF, TXT, Markdown**. Anything else is rejected with `DOCUMENT_TYPE_UNSUPPORTED`.
+- The RAG service opens the stored bytes, extracts the text, chunks it and embeds it. A PDF with no extractable text (a scan) fails with a clear message instead of being indexed as a placeholder.
+- The document row records `status` (`completed` / `failed`), `chunks_indexed` and `processing_error`. The web app shows those values.
+- `POST /api/documents` (JSON) still registers a file the client uploaded directly to Supabase Storage, but only after the object is confirmed to exist.
+
+## Mistake diagnosis
+
+Every wrong answer becomes a mistake row with `diagnosis_status`:
+
+- `pending`: the real Gemini diagnosis is running in the background.
+- `diagnosed`: `category`, `reason`, `confidence` and the insight come from Gemini.
+- `failed`: the AI call failed. `reason` stays `NULL`, `diagnosis_error` explains why, and no insight is written. `POST /api/mistakes/:id/diagnose` retries it.
+
+There is no template diagnosis anywhere in the codebase.
+
+## Tests
+
 ```bash
-cd my-app
-npx expo start
-```
-- Press **`a`** for Android Emulator (auto-routes to `http://10.0.2.2:5000/api`)
-- Press **`i`** for iOS Simulator (routes to `http://localhost:5000/api`)
-- Press **`w`** for Web preview
-- Scan the QR code with **Expo Go** on your physical phone!
-
----
-
-## 🧪 Running Automated Tests
-
-### Backend Tests (Node.js / Jest & Supertest)
-```bash
-cd backend
-npm test
-```
-*Validates health check, Supabase token verification, 401 unauthorized handling, and multi-tenant security isolation (User A cannot access User B's documents, attempts, mistakes, or insights).*
-
-### RAG Microservice Tests (Python)
-```bash
-cd rag-server
-python -m unittest tests/test_standalone.py
-```
-*Validates text chunking, vector store tenant isolation, and Gemini fallback diagnosis.*
-
-### Mobile TypeScript Check (Expo)
-```bash
-cd my-app
-npx tsc --noEmit
+cd backend && npm test                       # 27 Jest/Supertest tests
+cd rag-server && python -m pytest tests -q   # 38 pytest tests
+cd rag-server && python -m unittest tests/test_standalone.py   # 21 tests (same suite, no pytest needed)
+cd my-app && npx tsc --noEmit                # mobile type check
 ```
 
----
+## Documentation
 
-## 📚 Documentation Index
-
-- [Architecture & Design Decisions](file:///c:/appy/docs/ARCHITECTURE.md)
-- [REST API Specifications](file:///c:/appy/docs/API.md)
-- [Database Schema & RLS Policies](file:///c:/appy/docs/DATABASE.md)
-- [RAG Pipeline & Mistake Taxonomy](file:///c:/appy/docs/RAG.md)
-- [Local Setup Guide](file:///c:/appy/docs/SETUP.md)
-- [Production Deployment Guide](file:///c:/appy/docs/DEPLOYMENT.md)
+- [Local setup](docs/SETUP.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [API reference](docs/API.md)
+- [Database schema](docs/DATABASE.md) (canonical SQL: [supabase/schema.sql](supabase/schema.sql))
+- [RAG pipeline](docs/RAG.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Agent/contributor notes](AGENTS.md)
