@@ -3,6 +3,30 @@ const { errorResponse } = require('../utils/response');
 const logger = require('../utils/logger');
 const config = require('../config');
 
+// A rejected token and an unreachable auth service are different events: one
+// means "sign in again", the other means "try again in a moment". Telling a
+// student their session expired while Supabase Auth is briefly down signs them
+// out for nothing.
+const isTokenRejection = (error) => {
+  if (!error) return false;
+  const status = Number(error.status || error.statusCode || 0);
+  if (status === 400 || status === 401 || status === 403) return true;
+  const message = String(error.message || '').toLowerCase();
+  return (
+    message.includes('invalid jwt') ||
+    message.includes('jwt expired') ||
+    message.includes('invalid claim') ||
+    message.includes('token is expired') ||
+    message.includes('invalid signature')
+  );
+};
+
+const authUnavailableError = () => {
+  const error = new Error('Supabase Auth verification unavailable');
+  error.code = 'AUTH_UNAVAILABLE';
+  return error;
+};
+
 const defaultGuestUser = {
   id: '00000000-0000-0000-0000-000000000001',
   email: 'demo.student@espark.app',
@@ -63,9 +87,17 @@ const resolveTokenUser = async (token) => {
         user_metadata: data.user.user_metadata || {},
       };
     }
+    if (error && !isTokenRejection(error)) {
+      // Not a verdict on the student's session: Auth answered with a failure
+      // of its own (network, 5xx), so the token was never actually judged.
+      logger.error('[Auth] Supabase Auth unavailable during verification:', error.message);
+      throw authUnavailableError();
+    }
     logger.warn('[Auth] Supabase token validation failed:', error?.message || 'No user returned');
   } catch (err) {
+    if (err && err.code === 'AUTH_UNAVAILABLE') throw err;
     logger.error('[Auth] Unexpected error during Supabase token verification:', err.message);
+    throw authUnavailableError();
   }
 
   return null;
@@ -107,6 +139,15 @@ const authMiddleware = async (req, res, next) => {
     req.user = user;
     return next();
   } catch (err) {
+    if (err && err.code === 'AUTH_UNAVAILABLE') {
+      logger.error('[Auth] Could not verify the session with Supabase Auth:', err.message);
+      return errorResponse(
+        res,
+        'ESpark could not verify your session right now. Please try again in a moment.',
+        'AUTH_UNAVAILABLE',
+        503
+      );
+    }
     logger.error('[Auth] Unexpected error during token verification:', err.message);
     return errorResponse(
       res,

@@ -246,6 +246,8 @@ export default function PracticeConfigScreen() {
       }
     } catch (err: any) {
       console.warn('[Practice] Test generation error:', err);
+      // An expired session already has its own notice and a sign-in path.
+      if (err?.handled) return;
       const isBusy =
         err?.status === 429 ||
         err?.code === 'RATE_LIMIT_EXCEEDED' ||

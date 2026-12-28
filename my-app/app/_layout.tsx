@@ -6,11 +6,11 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { LogBox } from 'react-native';
+import { AppState, LogBox } from 'react-native';
 import 'react-native-reanimated';
 import { Theme } from '../constants/Theme';
 
@@ -22,6 +22,9 @@ LogBox.ignoreLogs([
 ]);
 
 import { ThemeProvider, useAppTheme } from '../context/ThemeContext';
+import { authService } from '../services/authService';
+import { resetSessionExpiredNotice, registerSignInHandler } from '../services/sessionExpiry';
+import { supabase } from '../services/supabase';
 
 export {
   ErrorBoundary,
@@ -36,6 +39,38 @@ SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { isDark, colors } = useAppTheme();
+  const router = useRouter();
+
+  // What "sign in again" means when a session expires: clear the dead session,
+  // then land on the sign-in screen.
+  useEffect(() => {
+    registerSignInHandler(() => {
+      void (async () => {
+        try {
+          await authService.signOut();
+        } catch (e) {
+          console.warn('[RootLayout] Sign out after expiry failed:', e);
+        }
+        resetSessionExpiredNotice();
+        router.replace('/auth');
+      })();
+    });
+    return () => registerSignInHandler(null);
+  }, [router]);
+
+  // Supabase's refresh timer stops while the app is in the background, so a
+  // student who returns hours later could be holding an expired token. Restart
+  // the refresh the moment the app is active again.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        supabase.auth.startAutoRefresh();
+      } else {
+        supabase.auth.stopAutoRefresh();
+      }
+    });
+    return () => subscription.remove();
+  }, []);
 
   return (
     <>

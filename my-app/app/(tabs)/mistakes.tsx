@@ -220,6 +220,8 @@ export default function MistakesScreen() {
     try {
       await studyService.retryMistakeDiagnosis(currentQ.id);
     } catch (err: any) {
+      // An expired session already has its own notice and a sign-in path.
+      if (err?.handled) return;
       Alert.alert(
         'Diagnosis failed',
         err?.message || 'The AI service could not diagnose this mistake. Please try again.',

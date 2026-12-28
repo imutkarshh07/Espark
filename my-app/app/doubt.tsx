@@ -61,6 +61,7 @@ interface DoubtSubmission {
 
 function getDoubtErrorMessage(error: any): string {
   const status = error?.status;
+  if (error?.handled) return '';
   const code = error?.code;
 
   if (status === 502 || code === 'AI_PROVIDER_INVALID_RESPONSE') {
@@ -300,6 +301,8 @@ export default function DoubtSolverScreen() {
       }
     } catch (err: any) {
       console.warn('[DoubtSolver] Failed to solve doubt:', err);
+      // An expired session already has its own notice and a sign-in path.
+      if (err?.handled) return;
       setErrorMessage(getDoubtErrorMessage(err));
     } finally {
       isSubmittingRef.current = false;

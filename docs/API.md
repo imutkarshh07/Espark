@@ -36,6 +36,23 @@ Authorization: Bearer <supabase_access_token>
 
 ---
 
+### Auth failures
+
+A protected endpoint answers a rejected session with a stable code, never a bare
+message the client has to interpret:
+
+| Status | `error.code` | Meaning | What the app does |
+| --- | --- | --- | --- |
+| `401` | `UNAUTHORIZED` | Missing, malformed, expired or revoked access token | Refreshes the Supabase session once and replays the request; if the refresh fails it shows one line and opens sign-in |
+| `503` | `AUTH_UNAVAILABLE` | Supabase Auth itself could not be reached or errored, so the token was never judged | Shows "could not check your session, try again" and keeps the session |
+
+`AUTH_UNAVAILABLE` exists so a brief Supabase Auth outage does not read as an
+expired session and sign a student out for nothing. Authentication runs before
+any handler: a request with a bad token never reaches a controller, so nothing
+is created, consumed or cached on a rejected session.
+
+---
+
 ### System & Health
 
 #### `GET /api/health`
