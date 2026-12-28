@@ -68,7 +68,11 @@ function getDoubtErrorMessage(error: any): string {
     return 'The AI service gateway is temporarily unavailable. Your question and attachment are saved; please retry shortly.';
   }
   if (status === 429 || code === 'AI_PROVIDER_RATE_LIMITED') {
-    return 'The AI service is busy. Please wait a moment and retry.';
+    const retryAfterSeconds = Number(error?.retryAfterSeconds);
+    const minutes = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+      ? Math.max(1, Math.ceil(retryAfterSeconds / 60))
+      : 1;
+    return `The AI service is busy. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.`;
   }
   if (status === 503 || code === 'AI_PROVIDER_NOT_CONFIGURED' || code === 'AI_PROVIDER_CONFIGURATION') {
     return 'The AI service is temporarily unavailable. Your question and attachment are saved; please retry shortly.';

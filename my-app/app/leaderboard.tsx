@@ -14,6 +14,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { studyService } from '../services/studyService';
+import { InlineNotice } from '../components/InlineNotice';
 
 type Period = 'today' | 'weekly' | 'monthly';
 
@@ -25,13 +26,16 @@ export default function LeaderboardScreen() {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [leaderboardData, setLeaderboardData] = useState<any>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchLeaderboard = async (selectedPeriod: Period) => {
     try {
       const res = await studyService.getLeaderboard(selectedPeriod);
       setLeaderboardData(res.data);
-    } catch (err) {
-      console.log('Error fetching leaderboard:', err);
+      setLoadError(null);
+    } catch (err: any) {
+      console.warn('Error fetching leaderboard:', err);
+      setLoadError(err?.message || 'The leaderboard could not be loaded just now.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -139,6 +143,17 @@ export default function LeaderboardScreen() {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
         >
+          {loadError ? (
+            <InlineNotice
+              message={loadError}
+              retrying={refreshing}
+              onRetry={() => {
+                setRefreshing(true);
+                fetchLeaderboard(period);
+              }}
+            />
+          ) : null}
+
           {/* Current User Standing Banner */}
           <View style={[styles.myRankCard, { backgroundColor: isDark ? '#1E293B' : '#EFF6FF', borderColor: colors.primary }]}>
             <View style={styles.myRankLeft}>

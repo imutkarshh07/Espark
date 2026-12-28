@@ -63,6 +63,7 @@ export default function QuizScreen() {
   const [isBookmarked, setIsBookmarked] = useState<boolean>(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(180);
   const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
+  const [reloadKey, setReloadKey] = useState<number>(0);
   const [completedResult, setCompletedResult] = useState<any>(null);
 
   // Live countdown timer
@@ -135,7 +136,7 @@ export default function QuizScreen() {
       }
     }
     initQuiz();
-  }, [params?.testId, params?.exam, params?.subject, params?.chapter, params?.durationMinutes]);
+  }, [params?.testId, params?.exam, params?.subject, params?.chapter, params?.durationMinutes, reloadKey]);
 
   const formatTimer = (secs: number) => {
     const h = Math.floor(secs / 3600);
@@ -354,11 +355,25 @@ export default function QuizScreen() {
             No Questions Available
           </Text>
           <Text style={{ fontSize: 14, color: colors.onSurfaceVariant, textAlign: 'center', marginTop: 8, paddingHorizontal: 32, lineHeight: 20 }}>
-            Unable to load questions for this test. Please head back to Practice to generate a new custom test.
+            Unable to load questions for this test. Tap Try again, or head back to Practice to generate a new custom test.
           </Text>
           <TouchableOpacity
             style={{
               marginTop: 24,
+              backgroundColor: colors.surface,
+              borderColor: colors.primary,
+              borderWidth: 1,
+              paddingHorizontal: 24,
+              paddingVertical: 12,
+              borderRadius: 12,
+            }}
+            onPress={() => setReloadKey((key) => key + 1)}
+          >
+            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 16 }}>Try again</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={{
+              marginTop: 12,
               backgroundColor: colors.primary,
               paddingHorizontal: 24,
               paddingVertical: 12,

@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   LayoutAnimation,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -18,6 +19,7 @@ import { studyService } from '../../services/studyService';
 import { useTheme } from '../../context/ThemeContext';
 import { MistakeCategoryCard, MistakeCategory } from '../../components/insights/MistakeCategoryCard';
 import { RecentMistakeCard, RecentMistakeItem } from '../../components/insights/RecentMistakeCard';
+import { InlineNotice } from '../../components/InlineNotice';
 // Category taxonomy: labels, colours and what each category means. Counts,
 // snapshots and coach tips are built from the user's own mistakes at load time.
 // Nothing here stands in for a diagnosis the AI never produced.
@@ -118,14 +120,19 @@ export default function InsightsScreen() {
   const [topicStats, setTopicStats] = useState<{ topic: string; subject: string; count: number }[]>([]);
   const [accuracyImprovement, setAccuracyImprovement] = useState<number>(0);
   const [coachTip, setCoachTip] = useState<string>('');
+  const [insightsLoading, setInsightsLoading] = useState<boolean>(true);
+  const [insightsError, setInsightsError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState<number>(0);
 
   useEffect(() => {
     async function loadInsightsData() {
+      setInsightsLoading(true);
       try {
         const [mistakes, attempts] = await Promise.all([
-          studyService.listMistakes().catch(() => []),
-          studyService.listAttempts().catch(() => []),
+          studyService.listMistakes(),
+          studyService.listAttempts(),
         ]);
+        setInsightsError(null);
 
         const safeMistakes = mistakes || [];
         const safeAttempts = attempts || [];
@@ -222,16 +229,33 @@ export default function InsightsScreen() {
           setChapterStats([]);
           setAccuracyImprovement(0);
         }
-      } catch (e) {
-        console.warn('[Insights] Warning loading live insights:', e);
+      } catch (e: any) {
+        console.warn('[Insights] Could not load insights:', e);
+        setInsightsError(e?.message || 'Your insights could not be loaded just now.');
+      } finally {
+        setInsightsLoading(false);
       }
     }
     loadInsightsData();
-  }, []);
+  }, [reloadKey]);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
       <AppHeader subtitle="ESpark Analytics" />
+
+      {insightsError ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+          <InlineNotice
+            message={insightsError}
+            retrying={insightsLoading}
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
+        </View>
+      ) : insightsLoading ? (
+        <View style={{ paddingVertical: 12, alignItems: 'center' }}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      ) : null}
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}

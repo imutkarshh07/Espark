@@ -11,6 +11,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AppHeader } from '../../components/AppHeader';
 import { DonutChart } from '../../components/DonutChart';
+import { InlineNotice } from '../../components/InlineNotice';
 import { studyService } from '../../services/studyService';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -27,15 +28,26 @@ export default function HomeDashboardScreen() {
   const [streakDays, setStreakDays] = useState<number>(0);
   const [weakChapters, setWeakChapters] = useState<{ topic: string; subject: string; mistakes: number }[]>([]);
   const [categoryBreakdown, setCategoryBreakdown] = useState<{ label: string; pct: string; color: string; count: number }[]>([]);
+  const [dataWarning, setDataWarning] = useState<string | null>(null);
+  const [retryingData, setRetryingData] = useState<boolean>(false);
 
   const loadDashboardData = useCallback(async () => {
       try {
         const [profile, attempts, mistakes, focusStats] = await Promise.all([
           studyService.getProfile().catch(() => null),
-          studyService.listAttempts().catch(() => []),
-          studyService.listMistakes().catch(() => []),
+          studyService.listAttempts().catch(() => null),
+          studyService.listMistakes().catch(() => null),
           studyService.getFocusStats().catch(() => null),
         ]);
+
+        // A failed load must not look like an empty account: say so and offer a
+        // retry instead of quietly rendering zeros.
+        const failedCalls = [profile, attempts, mistakes, focusStats].filter((value) => value === null).length;
+        setDataWarning(failedCalls === 0
+          ? null
+          : failedCalls === 4
+            ? 'Your dashboard could not be loaded just now. Check your connection and retry.'
+            : 'Some of your stats could not be refreshed just now.');
 
         if (profile?.name) {
           setStudentName(profile.name);
@@ -142,6 +154,18 @@ export default function HomeDashboardScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {dataWarning ? (
+          <InlineNotice
+            message={dataWarning}
+            retrying={retryingData}
+            onRetry={async () => {
+              setRetryingData(true);
+              await loadDashboardData();
+              setRetryingData(false);
+            }}
+          />
+        ) : null}
+
         {/* User Greeting Cluster */}
         <View style={styles.greetingRow}>
           <View style={styles.greetingTextContainer}>

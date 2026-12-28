@@ -175,12 +175,15 @@ const RETRY_MAX_DELAY_MS = 15000;
 
 // Only requests that are safe to repeat are retried. Generating a test is
 // included because the server returns the test it just built for a repeat
-// press instead of paying for a second generation.
+// press instead of paying for a second generation. Asking a doubt and asking
+// for a diagnosis are included because they only ever run after a failure:
+// a retry cannot double-charge a student for an answer that never arrived.
+const RETRYABLE_POST_PATHS = ['/tests/generate', '/rag/ask-doubt', '/diagnose'];
 const isRetryableRequest = (config?: { method?: string; url?: string }) => {
   const method = (config?.method || 'get').toLowerCase();
   if (method === 'get' || method === 'head' || method === 'options') return true;
   const url = config?.url || '';
-  return method === 'post' && url.includes('/tests/generate');
+  return method === 'post' && RETRYABLE_POST_PATHS.some((path) => url.includes(path));
 };
 
 // Attach real Supabase access token or explicit demo token

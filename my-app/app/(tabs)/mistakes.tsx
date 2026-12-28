@@ -18,6 +18,7 @@ import { studyService } from '../../services/studyService';
 import { useTheme } from '../../context/ThemeContext';
 import { InsightCard } from '../../components/mistakes/InsightCard';
 import { DrillItemCard } from '../../components/mistakes/DrillItemCard';
+import { InlineNotice } from '../../components/InlineNotice';
 
 type DiagnosisStatus = 'pending' | 'diagnosed' | 'failed';
 
@@ -181,6 +182,7 @@ export default function MistakesScreen() {
   const [selectedQuestionIndex, setSelectedQuestionIndex] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Which deep-dive insight is expanded; reset per question by the effect below.
   const [expandedInsightIds, setExpandedInsightIds] = useState<string[]>([]);
@@ -194,8 +196,12 @@ export default function MistakesScreen() {
       const data = await studyService.listMistakes();
       const rows: any[] = Array.isArray(data) ? data : [];
       setLiveMistakes(rows.map((m, index) => mapMistake(m, index, rows.length)));
-    } catch (err) {
+      setLoadError(null);
+    } catch (err: any) {
       console.warn('[Mistakes] Could not load live mistakes:', err);
+      // An empty list and a failed request look identical, so the screen says
+      // which one it is and offers a retry.
+      setLoadError(err?.message || 'Your mistakes could not be loaded just now.');
       setLiveMistakes([]);
     } finally {
       setLoading(false);
@@ -266,6 +272,9 @@ export default function MistakesScreen() {
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
         <AppHeader title="Mistake Analysis" subtitle="Review Mode" />
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          {loadError ? (
+            <InlineNotice message={loadError} onRetry={loadLiveMistakes} />
+          ) : null}
           <View style={[styles.emptyMistakesCard, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}>
             <MaterialIcons name="fact-check" size={48} color="#10B981" style={{ marginBottom: 12 }} />
             <Text style={[styles.emptyTitle, { color: colors.onSurface }]}>Zero Mistakes Recorded</Text>
