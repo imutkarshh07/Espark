@@ -472,3 +472,44 @@ def test_an_incomplete_backup_diagnosis_is_not_stored(monkeypatch, busy_gemini):
 
     assert response.status_code == 503
     assert "reason" not in response.json()
+
+
+def test_the_backup_call_is_bounded_by_what_is_left_of_the_request(monkeypatch, busy_gemini):
+    seen = {}
+
+    class RecordingGroq:
+        configured = True
+
+        def complete_json(self, prompt, **kwargs):
+            seen.update(kwargs)
+            return json.dumps({"questions": []})
+
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: RecordingGroq())
+
+    rag_router_client().post(
+        "/rag/generate-questions",
+        json={"user_id": "student-1", "subjects": ["Biology"], "chapters": {"Biology": "Cell"}, "count": 3},
+    )
+
+    assert 0 < seen["timeout_seconds"] <= gemini_service_module.QUIZ_BACKUP_TIMEOUT_SECONDS
+    assert seen["max_tokens"] == gemini_service_module.QUIZ_BACKUP_MAX_TOKENS_PER_QUESTION * 3
+
+
+def test_the_backup_is_skipped_when_the_request_budget_is_gone(monkeypatch, busy_gemini):
+    class MustNotRun:
+        configured = True
+
+        def complete_json(self, prompt, **kwargs):  # pragma: no cover - must not run
+            raise AssertionError("no time is left in the request for the backup provider")
+
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: MustNotRun())
+    # Nothing left of the Node API's window: asking the backup would only
+    # overrun it, so the Gemini error stands and the curated bank takes over.
+    monkeypatch.setattr(gemini_service_module, "NODE_AI_REQUEST_TIMEOUT_SECONDS", 5.0)
+
+    response = rag_router_client().post(
+        "/rag/generate-questions",
+        json={"user_id": "student-1", "subjects": ["Biology"], "chapters": {"Biology": "Cell"}, "count": 3},
+    )
+
+    assert response.status_code == 503

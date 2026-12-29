@@ -255,6 +255,7 @@ Respond ONLY with valid JSON in this exact structure:
                     primary_subject=primary_subject,
                     primary_chapter=primary_chapter,
                     gemini_error=last_error,
+                    budget_started_at=budget_started_at,
                 )
 
             if len(batch_result) == 0:
@@ -388,6 +389,7 @@ Respond ONLY with valid JSON in this exact structure:
         primary_subject: str,
         primary_chapter: str,
         gemini_error: Optional[Exception],
+        budget_started_at: float,
     ) -> List[Dict[str, Any]]:
         """One batch from the second provider, or [] to keep the Gemini error.
 
@@ -397,6 +399,18 @@ Respond ONLY with valid JSON in this exact structure:
         provider error, and the curated question bank stays the last resort.
         """
         code = self._provider_error(gemini_error).code if gemini_error is not None else "no_response"
+        remaining = (
+            NODE_AI_REQUEST_TIMEOUT_SECONDS
+            - (time.monotonic() - budget_started_at)
+            - BACKUP_REQUEST_MARGIN_SECONDS
+        )
+        if remaining < BACKUP_MIN_REMAINING_SECONDS:
+            logger.warning(
+                "Gemini quiz generation failed (%s); no time left in the request for the backup provider",
+                code,
+            )
+            return []
+
         service = GroqService()
         if not service.configured:
             logger.info("Gemini quiz generation failed (%s); no backup provider is configured", code)
@@ -406,7 +420,7 @@ Respond ONLY with valid JSON in this exact structure:
             text = service.complete_json(
                 prompt,
                 max_tokens=min(QUIZ_BACKUP_MAX_TOKENS, QUIZ_BACKUP_MAX_TOKENS_PER_QUESTION * batch_size),
-                timeout_seconds=QUIZ_BACKUP_TIMEOUT_SECONDS,
+                timeout_seconds=min(QUIZ_BACKUP_TIMEOUT_SECONDS, remaining),
             )
         except GroqServiceError as backup_error:
             logger.warning(
