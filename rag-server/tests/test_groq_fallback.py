@@ -226,3 +226,249 @@ def rag_router_client():
     client = TestClient(app)
     client.headers.update(SERVICE_HEADERS)
     return client
+
+
+# --------------------------------------------------------------------------
+# Practice generation and mistake diagnosis use the same second provider.
+# --------------------------------------------------------------------------
+
+
+class QuizGroq:
+    """A backup provider that builds a test with the same JSON contract."""
+
+    configured = True
+
+    def __init__(self, per_call=3):
+        self.prompts = []
+        self.calls = 0
+        self.per_call = per_call
+
+    def complete_json(self, prompt, **kwargs):
+        self.calls += 1
+        self.prompts.append(prompt)
+        return json.dumps(
+            {
+                "questions": [
+                    {
+                        "question_text": f"Backup question {self.calls}.{index} on osmosis?",
+                        "options": ["A", "B", "C", "D"],
+                        "correct_answer": "B",
+                        "explanation": "Water moves down its water-potential gradient.",
+                        "subject": "Biology",
+                        "chapter": "Transport in Plants",
+                    }
+                    for index in range(self.per_call)
+                ]
+            }
+        )
+
+
+class DiagnosisGroq:
+    """A backup provider that writes a complete diagnosis."""
+
+    configured = True
+
+    def __init__(self):
+        self.prompts = []
+
+    def complete_json(self, prompt, **kwargs):
+        self.prompts.append(prompt)
+        return json.dumps(
+            {
+                "category": "careless",
+                "confidence": 0.71,
+                "reason": "Read the unit of potential difference as the unit of current.",
+                "explanation": "Current is charge per second; volts measure potential difference.",
+                "recommended_action": "Re-read the definitions of current and potential difference.",
+                "practice_questions": [
+                    {
+                        "question_text": "Which formula defines electric current?",
+                        "options": ["I = Q / t", "I = V / R"],
+                        "correct_answer": "I = Q / t",
+                        "explanation": "Current is the rate of flow of charge.",
+                    }
+                ],
+            }
+        )
+
+
+def test_a_test_is_built_by_the_backup_provider_when_gemini_is_busy(monkeypatch, busy_gemini):
+    fake_groq = QuizGroq(per_call=2)
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: fake_groq)
+
+    response = rag_router_client().post(
+        "/rag/generate-questions",
+        json={
+            "user_id": "student-1",
+            "exam": "NEET",
+            "class_level": "Class 12th",
+            "subjects": ["Biology"],
+            "chapters": {"Biology": "Transport in Plants"},
+            "difficulty": "medium",
+            "count": 5,
+        },
+    )
+
+    assert response.status_code == 200
+    questions = response.json()["questions"]
+    # A short backup answer is topped up in another batch, not dropped.
+    assert len(questions) == 5
+    assert len({q["question_text"] for q in questions}) == 5
+    assert all(len(q["options"]) == 4 for q in questions)
+    assert all(q["correct_answer"] in q["options"] for q in questions)
+    # The backup got the same prompt Gemini did: chapter boundary, exclusions.
+    assert "Transport in Plants" in fake_groq.prompts[0]
+    assert "PREVIOUSLY USED QUESTIONS TO AVOID" in fake_groq.prompts[0]
+    # Every Gemini model was tried first.
+    assert len(set(busy_gemini.models.models_tried)) == len(
+        rag_router.gemini_service._get_models_to_try()
+    )
+
+
+def test_practice_questions_are_built_by_the_backup_provider(monkeypatch, busy_gemini):
+    fake_groq = QuizGroq(per_call=3)
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: fake_groq)
+
+    response = rag_router_client().post(
+        "/rag/generate-practice",
+        json={"user_id": "student-1", "topic": "Osmosis", "difficulty": "medium", "count": 3},
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["practice_questions"]) == 3
+    assert "Osmosis" in fake_groq.prompts[0]
+
+
+def test_a_failed_backup_keeps_the_gemini_error_for_a_test(monkeypatch, busy_gemini):
+    class BrokenGroq:
+        configured = True
+
+        def complete_json(self, prompt, **kwargs):
+            raise GroqServiceError("AI_PROVIDER_UNAVAILABLE", "The backup AI service is temporarily unavailable.")
+
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: BrokenGroq())
+
+    response = rag_router_client().post(
+        "/rag/generate-questions",
+        json={"user_id": "student-1", "subjects": ["Biology"], "chapters": {"Biology": "Cell"}, "count": 5},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "AI_PROVIDER_UNAVAILABLE"
+
+
+def test_an_unusable_backup_answer_does_not_become_a_test(monkeypatch, busy_gemini):
+    class ChattyGroq:
+        configured = True
+
+        def complete_json(self, prompt, **kwargs):
+            return "Here are some questions I wrote instead of JSON."
+
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: ChattyGroq())
+
+    response = rag_router_client().post(
+        "/rag/generate-questions",
+        json={"user_id": "student-1", "subjects": ["Biology"], "chapters": {"Biology": "Cell"}, "count": 5},
+    )
+
+    assert response.status_code == 503
+    assert "questions" not in response.json()
+
+
+def test_a_test_is_not_asked_of_an_unconfigured_backup(monkeypatch, busy_gemini):
+    class NotConfigured:
+        configured = False
+
+        def complete_json(self, prompt, **kwargs):  # pragma: no cover - must not run
+            raise AssertionError("the backup provider must not be called without a key")
+
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: NotConfigured())
+
+    response = rag_router_client().post(
+        "/rag/generate-questions",
+        json={"user_id": "student-1", "subjects": ["Biology"], "chapters": {"Biology": "Cell"}, "count": 5},
+    )
+
+    assert response.status_code == 503
+
+
+def test_a_mistake_is_diagnosed_by_the_backup_provider(monkeypatch, busy_gemini):
+    fake_groq = DiagnosisGroq()
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: fake_groq)
+    monkeypatch.setattr(rag_router.rag_pipeline, "retrieve", lambda **kwargs: [])
+
+    response = rag_router_client().post(
+        "/rag/analyze-mistake",
+        json={
+            "user_id": "student-1",
+            "mistake": {
+                "question": "What is the unit of electric current?",
+                "student_answer": "Volt",
+                "correct_answer": "Ampere",
+                "topic": "Current Electricity",
+                "subject": "Physics",
+                "chapter": "Current Electricity",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["category"] == "careless"
+    assert body["reason"].startswith("Read the unit of potential difference")
+    assert body["practice_questions"][0]["correct_answer"] == "I = Q / t"
+    assert "What is the unit of electric current?" in fake_groq.prompts[0]
+
+
+def test_a_failing_backup_leaves_the_mistake_failed(monkeypatch, busy_gemini):
+    class BrokenGroq:
+        configured = True
+
+        def complete_json(self, prompt, **kwargs):
+            raise GroqServiceError("AI_PROVIDER_UNAVAILABLE", "The backup AI service is temporarily unavailable.")
+
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: BrokenGroq())
+    monkeypatch.setattr(rag_router.rag_pipeline, "retrieve", lambda **kwargs: [])
+
+    response = rag_router_client().post(
+        "/rag/analyze-mistake",
+        json={
+            "user_id": "student-1",
+            "mistake": {
+                "question": "What is the unit of electric current?",
+                "student_answer": "Volt",
+                "correct_answer": "Ampere",
+            },
+        },
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "AI_PROVIDER_UNAVAILABLE"
+
+
+def test_an_incomplete_backup_diagnosis_is_not_stored(monkeypatch, busy_gemini):
+    class HalfGroq:
+        configured = True
+
+        def complete_json(self, prompt, **kwargs):
+            # No reason, no explanation, no action: an invented diagnosis would
+            # be worse than none, so this must not pass validation.
+            return json.dumps({"category": "careless", "confidence": 0.6})
+
+    monkeypatch.setattr(gemini_service_module, "GroqService", lambda: HalfGroq())
+    monkeypatch.setattr(rag_router.rag_pipeline, "retrieve", lambda **kwargs: [])
+
+    response = rag_router_client().post(
+        "/rag/analyze-mistake",
+        json={
+            "user_id": "student-1",
+            "mistake": {
+                "question": "What is the unit of electric current?",
+                "student_answer": "Volt",
+                "correct_answer": "Ampere",
+            },
+        },
+    )
+
+    assert response.status_code == 503
+    assert "reason" not in response.json()

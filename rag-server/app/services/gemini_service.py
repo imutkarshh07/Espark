@@ -38,6 +38,21 @@ DOUBT_TOTAL_BUDGET_SECONDS = 60.0
 DIAGNOSIS_RETRY_BASE_DELAY_SECONDS = 1.0
 DIAGNOSIS_RETRY_MAX_DELAY_SECONDS = 5.0
 DIAGNOSIS_TOTAL_BUDGET_SECONDS = 90.0
+# The Node API gives up on a generated test or a diagnosis after 120s, so the
+# backup provider only gets what is left of that window, never a fresh 40s.
+NODE_AI_REQUEST_TIMEOUT_SECONDS = 120.0
+BACKUP_REQUEST_MARGIN_SECONDS = 10.0
+BACKUP_MIN_REMAINING_SECONDS = 15.0
+# A generated test batch is up to 25 questions with explanations, so the backup
+# provider needs a much larger answer than a doubt or a diagnosis.
+QUIZ_BACKUP_MAX_TOKENS_PER_QUESTION = 1000
+QUIZ_BACKUP_MAX_TOKENS = 24000
+QUIZ_BACKUP_TIMEOUT_SECONDS = 55.0
+# A test is built in batches of 25. A provider that keeps answering with a
+# handful of usable questions must not keep the loop alive forever.
+QUIZ_MAX_BATCHES = 12
+DIAGNOSIS_BACKUP_MAX_TOKENS = 4000
+DIAGNOSIS_BACKUP_TIMEOUT_SECONDS = 40.0
 RETRYABLE_PROVIDER_STATUSES = {408, 429, 500, 502, 503, 504}
 
 
@@ -125,6 +140,12 @@ class GeminiService:
         # than asking one model response to emit a very large JSON document.
         while remaining > 0:
             batch_number += 1
+            if batch_number > QUIZ_MAX_BATCHES:
+                # A provider that keeps answering with a couple of usable
+                # questions would otherwise loop until the Node API times out.
+                raise RuntimeError(
+                    "The AI service could not build the requested number of questions"
+                )
             batch_size = min(25, remaining)
             exclusion_text = "\n".join(f"- {q}" for q in list(all_seen)[-500:]) or "None"
 
@@ -187,6 +208,12 @@ Respond ONLY with valid JSON in this exact structure:
 }}
 """
 
+            primary_subject = subjects[0] if subjects else "General"
+            primary_chapter = (
+                (chapters.get(primary_subject) or chapters.get(primary_subject.lower()) or "General")
+                if subjects else "General"
+            )
+
             batch_result: List[Dict[str, Any]] = []
             last_error = None
             budget_started_at = time.monotonic()
@@ -197,65 +224,38 @@ Respond ONLY with valid JSON in this exact structure:
                 try:
                     response = self._generate_quiz_response(model_name, prompt, budget_started_at)
                     output_text = response.text if hasattr(response, "text") else str(response)
-                    parsed = self._extract_json(output_text)
-                    raw_questions = None
-                    if isinstance(parsed, dict):
-                        raw_questions = parsed.get("questions") or parsed.get("mcqs") or parsed.get("data")
-                    elif isinstance(parsed, list):
-                        raw_questions = parsed
-
-                    if not isinstance(raw_questions, list):
-                        raise ValueError("Gemini response did not contain a questions array")
-
-                    local_seen = set(all_seen)
-                    primary_subject = subjects[0] if subjects else "General"
-                    primary_chapter = (chapters.get(primary_subject) or chapters.get(primary_subject.lower()) or "General") if subjects else "General"
-
-                    for item in raw_questions:
-                        if not isinstance(item, dict):
-                            continue
-                        question_text = str(item.get("question_text", "")).strip()
-                        options = item.get("options")
-                        correct_answer = str(item.get("correct_answer", "")).strip()
-                        explanation = str(item.get("explanation", "")).strip()
-                        if not question_text or not isinstance(options, list):
-                            continue
-                        options = [str(x).strip() for x in options if str(x).strip()]
-                        option_keys = {x.lower() for x in options}
-                        key = question_text.lower()
-                        if len(options) < 4 or len(option_keys) != len(options):
-                            continue
-                        # Verify correct answer matches one of the options
-                        matching_option = next((opt for opt in options if opt.lower() == correct_answer.lower()), None)
-                        if not matching_option:
-                            continue
-                        if key in local_seen or key in all_seen:
-                            continue
-                        local_seen.add(key)
-                        all_seen.add(key)
-                        shuffled_opts = list(options[:4])
-                        random.shuffle(shuffled_opts)
-                        q_subject = str(item.get("subject", "")).strip() or primary_subject
-                        q_chapter = str(item.get("chapter", "")).strip() or chapters.get(q_subject) or chapters.get(q_subject.lower()) or primary_chapter
-                        batch_result.append({
-                            "question_text": question_text,
-                            "options": shuffled_opts,
-                            "correct_answer": matching_option,
-                            "explanation": explanation or f"Derived directly from standard principles and formulas of {q_chapter}.",
-                            "subject": q_subject,
-                            "chapter": q_chapter,
-                        })
-                        if len(batch_result) >= batch_size:
-                            break
-
-                    if len(batch_result) > 0:
+                    batch_result = self._parse_quiz_batch(
+                        output_text,
+                        batch_size,
+                        subjects,
+                        chapters,
+                        all_seen,
+                        primary_subject,
+                        primary_chapter,
+                    )
+                    if batch_result:
                         break
                     last_error = ValueError(
-                        f"Gemini returned 0 valid unique questions in this attempt"
+                        "Gemini returned 0 valid unique questions in this attempt"
                     )
                 except Exception as e:
                     last_error = e
                     print(f"[GeminiService] Quiz generation error with model {model_name}: {e}")
+
+            if not batch_result:
+                # Every Gemini model is busy or broken. The backup provider gets
+                # the same prompt and its answer is read by the same parser, so a
+                # 25-question test still gets built instead of failing.
+                batch_result = self._quiz_backup_batch(
+                    prompt=prompt,
+                    batch_size=batch_size,
+                    subjects=subjects,
+                    chapters=chapters,
+                    all_seen=all_seen,
+                    primary_subject=primary_subject,
+                    primary_chapter=primary_chapter,
+                    gemini_error=last_error,
+                )
 
             if len(batch_result) == 0:
                 # Keep the provider's status so the caller can tell a rate limit
@@ -312,6 +312,136 @@ Respond ONLY with valid JSON in this exact structure:
                     delay,
                 )
                 time.sleep(delay)
+
+    def _parse_quiz_batch(
+        self,
+        output_text: str,
+        batch_size: int,
+        subjects: List[str],
+        chapters: Dict[str, str],
+        all_seen: set,
+        primary_subject: str,
+        primary_chapter: str,
+    ) -> List[Dict[str, Any]]:
+        """Turn one model answer into usable questions, whichever provider wrote it.
+
+        Both providers answer the same prompt in the same JSON shape, so the
+        same checks apply: four distinct options, a correct answer that is one
+        of them, and nothing this test has already used.
+        """
+        parsed = self._extract_json(output_text)
+        raw_questions = None
+        if isinstance(parsed, dict):
+            raw_questions = parsed.get("questions") or parsed.get("mcqs") or parsed.get("data")
+        elif isinstance(parsed, list):
+            raw_questions = parsed
+        if not isinstance(raw_questions, list):
+            raise ValueError("The response did not contain a questions array")
+
+        batch_result: List[Dict[str, Any]] = []
+        local_seen = set(all_seen)
+        for item in raw_questions:
+            if not isinstance(item, dict):
+                continue
+            question_text = str(item.get("question_text", "")).strip()
+            options = item.get("options")
+            correct_answer = str(item.get("correct_answer", "")).strip()
+            explanation = str(item.get("explanation", "")).strip()
+            if not question_text or not isinstance(options, list):
+                continue
+            options = [str(x).strip() for x in options if str(x).strip()]
+            option_keys = {x.lower() for x in options}
+            key = question_text.lower()
+            if len(options) < 4 or len(option_keys) != len(options):
+                continue
+            # Verify correct answer matches one of the options
+            matching_option = next((opt for opt in options if opt.lower() == correct_answer.lower()), None)
+            if not matching_option:
+                continue
+            if key in local_seen or key in all_seen:
+                continue
+            local_seen.add(key)
+            all_seen.add(key)
+            shuffled_opts = list(options[:4])
+            random.shuffle(shuffled_opts)
+            q_subject = str(item.get("subject", "")).strip() or primary_subject
+            q_chapter = str(item.get("chapter", "")).strip() or chapters.get(q_subject) or chapters.get(q_subject.lower()) or primary_chapter
+            batch_result.append({
+                "question_text": question_text,
+                "options": shuffled_opts,
+                "correct_answer": matching_option,
+                "explanation": explanation or f"Derived directly from standard principles and formulas of {q_chapter}.",
+                "subject": q_subject,
+                "chapter": q_chapter,
+            })
+            if len(batch_result) >= batch_size:
+                break
+        return batch_result
+
+    def _quiz_backup_batch(
+        self,
+        prompt: str,
+        batch_size: int,
+        subjects: List[str],
+        chapters: Dict[str, str],
+        all_seen: set,
+        primary_subject: str,
+        primary_chapter: str,
+        gemini_error: Optional[Exception],
+    ) -> List[Dict[str, Any]]:
+        """One batch from the second provider, or [] to keep the Gemini error.
+
+        The prompt is the one Gemini was given, so the test keeps its chapter
+        boundary, difficulty and exclusions. Nothing is invented here: an answer
+        that does not parse into usable questions leaves the caller with the
+        provider error, and the curated question bank stays the last resort.
+        """
+        code = self._provider_error(gemini_error).code if gemini_error is not None else "no_response"
+        service = GroqService()
+        if not service.configured:
+            logger.info("Gemini quiz generation failed (%s); no backup provider is configured", code)
+            return []
+
+        try:
+            text = service.complete_json(
+                prompt,
+                max_tokens=min(QUIZ_BACKUP_MAX_TOKENS, QUIZ_BACKUP_MAX_TOKENS_PER_QUESTION * batch_size),
+                timeout_seconds=QUIZ_BACKUP_TIMEOUT_SECONDS,
+            )
+        except GroqServiceError as backup_error:
+            logger.warning(
+                "Backup provider also failed the quiz batch (%s) after Gemini %s",
+                backup_error.code,
+                code,
+            )
+            return []
+
+        try:
+            questions = self._parse_quiz_batch(
+                text,
+                batch_size,
+                subjects,
+                chapters,
+                all_seen,
+                primary_subject,
+                primary_chapter,
+            )
+        except Exception as error:
+            logger.warning(
+                "Backup quiz batch was unusable (%s) after Gemini %s",
+                type(error).__name__,
+                code,
+            )
+            return []
+
+        if questions:
+            logger.info(
+                "Quiz batch answered by the backup provider after Gemini failed (%s) questions=%s/%s",
+                code,
+                len(questions),
+                batch_size,
+            )
+        return questions
 
     @staticmethod
     def _provider_retry_delay(error: Exception) -> Optional[float]:
@@ -602,11 +732,17 @@ Respond ONLY with valid JSON in this exact structure:
                     time.sleep(delay)
 
         if invalid_payload and self._provider_status(last_error) is None:
+            backup = self._diagnosis_backup(prompt, budget_started_at, last_error)
+            if backup is not None:
+                return backup
             raise GeminiServiceError(
                 502,
                 "AI_PROVIDER_INVALID_RESPONSE",
                 "The AI diagnosis service returned an incomplete result. Please try again.",
             )
+        backup = self._diagnosis_backup(prompt, budget_started_at, last_error)
+        if backup is not None:
+            return backup
         if last_error is not None:
             raise self._provider_error(last_error) from last_error
         raise GeminiServiceError(
@@ -719,6 +855,67 @@ Respond ONLY with valid JSON in this exact structure:
             "recommended_action": recommended_action,
             "practice_questions": practice_questions[:2],
         }
+
+    def _diagnosis_backup(
+        self,
+        prompt: str,
+        budget_started_at: float,
+        gemini_error: Optional[Exception],
+    ) -> Optional[Dict[str, Any]]:
+        """One diagnosis from the second provider, or None to keep the Gemini error.
+
+        A diagnosis is stored against the mistake, so a valid answer here is a
+        normal diagnosis: the same schema checks run, and a backup that fails or
+        answers something unusable changes nothing. The caller still reports the
+        Gemini error and the mistake stays `failed` with its honest reason.
+        """
+        code = self._provider_error(gemini_error).code if gemini_error is not None else "no_response"
+        remaining = (
+            NODE_AI_REQUEST_TIMEOUT_SECONDS
+            - (time.monotonic() - budget_started_at)
+            - BACKUP_REQUEST_MARGIN_SECONDS
+        )
+        if remaining < BACKUP_MIN_REMAINING_SECONDS:
+            logger.warning(
+                "Gemini diagnosis failed (%s); no time left in the request for the backup provider",
+                code,
+            )
+            return None
+
+        service = GroqService()
+        if not service.configured:
+            logger.info("Gemini diagnosis failed (%s); no backup provider is configured", code)
+            return None
+
+        try:
+            text = service.complete_json(
+                prompt,
+                max_tokens=DIAGNOSIS_BACKUP_MAX_TOKENS,
+                timeout_seconds=min(DIAGNOSIS_BACKUP_TIMEOUT_SECONDS, remaining),
+            )
+        except GroqServiceError as backup_error:
+            logger.warning(
+                "Backup provider also failed the diagnosis (%s) after Gemini %s",
+                backup_error.code,
+                code,
+            )
+            return None
+
+        try:
+            parsed = self._extract_json(text)
+            if not isinstance(parsed, dict):
+                raise ValueError("The backup diagnosis was not a JSON object")
+            diagnosis = self._validate_response_schema(parsed)
+        except Exception as error:
+            logger.warning(
+                "Backup diagnosis was unusable (%s) after Gemini %s",
+                type(error).__name__,
+                code,
+            )
+            return None
+
+        logger.info("Diagnosis answered by the backup provider after Gemini failed (%s)", code)
+        return diagnosis
 
     def _doubt_backup_answer(
         self,

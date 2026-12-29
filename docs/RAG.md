@@ -47,7 +47,19 @@ POST /rag/analyze-mistake
   └─ strict validation: missing reason/explanation/action or an unknown category is rejected
 ```
 
-There is no template diagnosis. If Gemini is unconfigured or fails on every model, the endpoint returns `503` with a code (`AI_PROVIDER_NOT_CONFIGURED`, `AI_PROVIDER_RATE_LIMITED`, `AI_PROVIDER_INVALID_RESPONSE`, ...). The backend records `diagnosis_status = 'failed'` with the error and no reason.
+There is no template diagnosis. If Gemini is unconfigured or fails on every model, the diagnosis is first sent to the backup provider (Groq, `GROQ_API_KEY`): same prompt, same schema checks, its own quota and model list. A backup diagnosis is a normal diagnosis. Only when both providers fail does the endpoint return `503` with a code (`AI_PROVIDER_NOT_CONFIGURED`, `AI_PROVIDER_RATE_LIMITED`, `AI_PROVIDER_INVALID_RESPONSE`, ...), and the backend records `diagnosis_status = 'failed'` with the error and no reason. The backup gets only the time left inside the Node API's 120s window, never a fresh timeout.
+
+## Practice and test generation
+
+```
+POST /rag/generate-questions     (the main quiz)
+POST /rag/generate-practice      (targeted practice for one topic)
+  ├─ Gemini: 25 questions per batch, in batches until the requested count is met
+  ├─ every question checked: 4 distinct options, correct answer is one of them, not already used
+  └─ if every model is busy: the same prompt goes to the backup provider, same checks
+```
+
+The batch size (25) and the Node side's 3-minute generation cache are unchanged. A backup answer that is short is topped up in another batch; one that does not parse into usable questions is discarded, the Gemini error stands, and the backend falls back to its curated question bank.
 
 ## Doubt solving
 

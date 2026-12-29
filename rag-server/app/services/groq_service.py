@@ -2,9 +2,9 @@
 
 Every student shares one Gemini key, so when that key's quota is gone or the
 models are overloaded, every model in the fallback list fails at once and a
-doubt goes unanswered. Groq is an OpenAI-compatible provider with its own
-quota and its own models, so it can answer the same prompt with the same JSON
-contract.
+doubt goes unanswered, a test cannot be built and a mistake goes undiagnosed.
+Groq is an OpenAI-compatible provider with its own quota and its own models, so
+it can answer the same prompt with the same JSON contract.
 
 Text only, on purpose: a Groq chat model cannot read an image attachment, so an
 image doubt keeps the existing behaviour (retrieved passages, or an honest
@@ -48,8 +48,19 @@ class GroqService:
         ]
         return list(dict.fromkeys(name for name in configured if name))
 
-    def complete_json(self, prompt: str, max_tokens: int = 3000, temperature: float = 0.3) -> str:
-        """One JSON answer from the first Groq model that will take the request."""
+    def complete_json(
+        self,
+        prompt: str,
+        max_tokens: int = 3000,
+        temperature: float = 0.3,
+        timeout_seconds: Optional[float] = None,
+    ) -> str:
+        """One JSON answer from the first Groq model that will take the request.
+
+        ``timeout_seconds`` lets a caller that is already inside a request
+        budget hand over what is actually left instead of the default 40s.
+        """
+        request_timeout = timeout_seconds if timeout_seconds and timeout_seconds > 0 else GROQ_TIMEOUT_SECONDS
         if not self.configured:
             raise GroqServiceError(
                 "AI_PROVIDER_NOT_CONFIGURED",
@@ -72,7 +83,7 @@ class GroqService:
                         "max_tokens": max_tokens,
                         "response_format": {"type": "json_object"},
                     },
-                    timeout=GROQ_TIMEOUT_SECONDS,
+                    timeout=request_timeout,
                 )
             except Exception as error:  # network, timeout, DNS
                 last_error = type(error).__name__

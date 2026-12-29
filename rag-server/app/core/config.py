@@ -28,8 +28,9 @@ try:
         GEMINI_API_KEY: str = ""
         GEMINI_MODEL: str = "gemini-flash-latest"
 
-        # Backup provider for doubts, used when every Gemini model is busy.
-        # Text only: an image attachment is never sent here.
+        # Backup provider, used when every Gemini model is busy: doubts, test and
+        # practice generation, and mistake diagnosis. Text only: an image
+        # attachment is never sent here.
         GROQ_API_KEY: str = ""
         GROQ_MODEL: str = "openai/gpt-oss-120b"
         GROQ_FALLBACK_MODELS: str = "openai/gpt-oss-20b,qwen/qwen3.8-27b"

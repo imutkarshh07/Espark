@@ -160,6 +160,7 @@ Builds a practice test with the RAG service (Gemini).
 - **Provider calls:** the RAG service asks Gemini for at most 25 questions per call, so a 25-question test is one provider call and a 100-question test is four.
 - **Repeat presses:** a press with the same request within 3 minutes returns the test that was just built (same id) instead of generating again. A press that arrives while a generation is still running joins that generation.
 - **Provider limits:** a Gemini 429 is retried with exponential backoff and jitter before the request fails, and the provider's own wording is never returned to a client.
+- **Backup provider:** when every Gemini model is busy, the same prompt goes to Groq (`GROQ_API_KEY`), which has its own quota and model list, and its answer is read by the same validation (four distinct options, the correct answer must be one of them, nothing already used). A test the backup builds is a normal test. Only when both providers fail does the request fail, and the curated question bank stays the last resort.
 - **Rate limited:** `429` with `error.code = "RATE_LIMIT_EXCEEDED"` or `"AI_PROVIDER_RATE_LIMITED"`, a plain sentence, `error.retry_after_seconds` and a `Retry-After` header.
 - **Other failures:** `503`/`504` with a plain sentence. A non-quota failure is never reported as a rate limit.
 
@@ -303,6 +304,7 @@ Deletes that user's chunks for the document.
     ]
   }
   ```
+- **Backup provider:** when every Gemini model is busy, the same prompt goes to Groq (`GROQ_API_KEY`) and its answer passes the same schema validation. A backup diagnosis is stored like any other; only when both providers fail does the mistake stay `diagnosis_status = 'failed'` with its honest reason and no reason text.
 
 ### `POST /rag/ask-doubt`
 Answers one student doubt from retrieved study material plus the question and any attachment.
