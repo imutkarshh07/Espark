@@ -42,6 +42,7 @@ def health_check():
         "environment": settings.ENVIRONMENT,
         "model": settings.GEMINI_MODEL,
         "gemini_key_configured": bool(settings.GEMINI_API_KEY),
+        "groq_key_configured": bool(settings.GROQ_API_KEY),
         "vector_store": backends["vector_store"],
         "embedding_backend": backends["embedding_backend"],
         "embedding_dimension": backends["embedding_dimension"],

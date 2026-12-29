@@ -308,6 +308,7 @@ Deletes that user's chunks for the document.
 Answers one student doubt from retrieved study material plus the question and any attachment.
 - **Body:** `user_id`, `query` (or an attachment), `subject` (default `General`, `Auto-Detect` is treated as "infer it"), `chapter`, and optionally `file_content` (base64), `file_name`, `file_type` (`image/jpeg`, `image/png`, `image/webp`, `application/pdf`).
 - **Provider resilience:** each model in the fallback list gets two attempts with exponential backoff and jitter; when a model stays busy the next model is tried instead of failing the request. The whole chain stops inside a 60s budget so the Node API's 110s timeout is never reached.
+- **Backup provider:** when every Gemini model is busy, the same prompt goes to Groq (`GROQ_API_KEY`) with its own quota and model list. Image attachments are never sent to it. If the backup fails too, the provider error stands.
 - **When every model is busy:** if retrieval found passages, the answer is those passages quoted, with their source citations, and `answer_source = "indexed_passages"`. With nothing retrieved there is nothing honest to quote, so the provider error stands.
 - **Retrieval failure:** an embedding provider failure is logged and the doubt is answered without study context rather than failing outright.
 - **Response:** `answer`, `sources[]`, `key_takeaways[]`, `suggested_followups[]`, `confidence`, `answer_source` (`ai` or `indexed_passages`).

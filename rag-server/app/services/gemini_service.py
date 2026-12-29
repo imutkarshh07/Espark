@@ -5,6 +5,7 @@ import random
 import time
 from typing import Dict, Any, List, Optional
 from app.core.config import settings
+from app.services.groq_service import GroqService, GroqServiceError
 
 logger = logging.getLogger(__name__)
 
@@ -719,6 +720,42 @@ Respond ONLY with valid JSON in this exact structure:
             "practice_questions": practice_questions[:2],
         }
 
+    def _doubt_backup_answer(
+        self,
+        prompt: str,
+        file_mime_type: Optional[str],
+        gemini_error: GeminiServiceError,
+    ) -> Optional[str]:
+        """One answer from the second provider, or None to keep the Gemini error.
+
+        Text only: a Groq chat model cannot read an image, so an image doubt is
+        never sent here rather than being answered from a guess about the image.
+        """
+        if file_mime_type and str(file_mime_type).startswith("image/"):
+            logger.info(
+                "Gemini doubt failed (%s); an image doubt is not sent to the backup provider",
+                gemini_error.code,
+            )
+            return None
+
+        service = GroqService()
+        if not service.configured:
+            logger.info("Gemini doubt failed (%s); no backup provider is configured", gemini_error.code)
+            return None
+
+        try:
+            text = service.complete_json(prompt)
+        except GroqServiceError as backup_error:
+            logger.warning(
+                "Backup provider also failed (%s) after Gemini %s",
+                backup_error.code,
+                gemini_error.code,
+            )
+            return None
+
+        logger.info("Doubt answered by the backup provider after Gemini failed (%s)", gemini_error.code)
+        return text
+
     def solve_doubt(
         self,
         query: str,
@@ -810,10 +847,15 @@ Respond ONLY with valid JSON in this exact structure:
 
         try:
             response = self._generate_doubt_content(contents)
-        except GeminiServiceError:
-            raise
-
-        output_text = getattr(response, "text", None)
+            output_text = getattr(response, "text", None)
+        except GeminiServiceError as gemini_error:
+            # Every Gemini model is busy or broken. Ask the backup provider
+            # before failing the doubt, so the student still gets an answer.
+            output_text = self._doubt_backup_answer(prompt, file_mime_type, gemini_error)
+            if not output_text:
+                # No backup answer: keep the real provider error (busy, rate
+                # limited, timed out) instead of reporting a malformed response.
+                raise
         if not isinstance(output_text, str) or not output_text.strip():
             logger.warning(
                 "Gemini doubt response invalid model=%s category=empty_response",

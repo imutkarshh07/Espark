@@ -46,6 +46,11 @@ ENVIRONMENT=development
 # Gemini
 GEMINI_API_KEY=your-gemini-api-key
 GEMINI_MODEL=gemini-flash-latest
+# Optional: a second provider so a doubt still gets answered when every
+# Gemini model is busy. Text only. Leave empty to disable.
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_FALLBACK_MODELS=openai/gpt-oss-20b,qwen/qwen3.8-27b
 
 # Shared secret with the Node backend (required, the service fails closed)
 # openssl rand -hex 32

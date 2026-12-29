@@ -49,6 +49,8 @@ client bundle.
 - `PORT=8000`
 - `GEMINI_API_KEY`: Production Google AI Gemini API key.
 - `GEMINI_MODEL=gemini-flash-latest`
+- `GROQ_API_KEY`: Backup provider for doubts, used only when every Gemini model is busy (text only; image attachments never go there). Empty disables it.
+- `GROQ_MODEL=openai/gpt-oss-120b`, `GROQ_FALLBACK_MODELS=openai/gpt-oss-20b,qwen/qwen3.8-27b`
 - `SUPABASE_URL`: Production Supabase URL (pgvector store + Storage).
 - `SUPABASE_SERVICE_ROLE_KEY`: Same secret service-role key as the backend.
 - `STORAGE_BUCKET=study-documents`: Must match the backend's bucket.

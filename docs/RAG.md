@@ -60,6 +60,8 @@ POST /rag/ask-doubt
 
 Each model in the fallback list gets two attempts with exponential backoff and jitter, then the next model is tried; the chain stops inside a 60s budget, below the Node API's 110s timeout. A model that answers `404` (retired for newer keys) is skipped without spending an attempt.
 
+When every Gemini model is busy, the doubt is first sent to a second provider (Groq, `GROQ_API_KEY`), which has its own quota: same prompt, same JSON contract, its own model list. Image attachments are never sent there, because a text model cannot read an image; an image doubt goes straight to the retrieved-passages path. If the backup fails too, the provider error stands.
+
 When every model is busy and retrieval found material, the answer is those passages quoted with `answer_source = "indexed_passages"` and the same source citations a generated answer gets. Nothing is invented: with no retrieved passage the endpoint returns the provider error (`AI_PROVIDER_RATE_LIMITED`, `AI_PROVIDER_UNAVAILABLE`, ...) with a wait time instead. A retrieval failure is logged and the doubt is answered without study context.
 
 ## Health

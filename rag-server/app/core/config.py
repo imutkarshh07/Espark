@@ -28,6 +28,12 @@ try:
         GEMINI_API_KEY: str = ""
         GEMINI_MODEL: str = "gemini-flash-latest"
 
+        # Backup provider for doubts, used when every Gemini model is busy.
+        # Text only: an image attachment is never sent here.
+        GROQ_API_KEY: str = ""
+        GROQ_MODEL: str = "openai/gpt-oss-120b"
+        GROQ_FALLBACK_MODELS: str = "openai/gpt-oss-20b,qwen/qwen3.8-27b"
+
         # Service-to-service authentication
         # Shared secret between Node backend and this Python service.
         # Must be set in Render environment; never committed to source control.
@@ -89,6 +95,11 @@ except ImportError:
         # Gemini API
         GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
         GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+
+        # Backup provider for doubts (text only)
+        GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
+        GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+        GROQ_FALLBACK_MODELS: str = os.getenv("GROQ_FALLBACK_MODELS", "openai/gpt-oss-20b,qwen/qwen3.8-27b")
 
         # Supabase
         SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
