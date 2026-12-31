@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ESpark User Guide — Install, sign in, practice, and read a diagnosis</title>
-<meta name="description" content="First-time guide to ESpark on Android: install the APK, allow unknown sources, sign in, use the AI doubt solver, build a practice test, read a mistake diagnosis, update safely, and fix the messages the app shows.">
+<meta name="description" content="First-time guide to ESpark on Android: install the APK, sign in, use the doubt solver and practice tests, read a mistake diagnosis, turn on Focus Protection accessibility on Samsung, Xiaomi, Vivo, OPPO, Realme, OnePlus or stock Android, and fix every message the app shows.">
 <link rel="canonical" href="https://getespark.vercel.app/guide">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#FEFCF8">
@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="ESpark">
 <meta property="og:url" content="https://getespark.vercel.app/guide">
 <meta property="og:title" content="ESpark User Guide — from install to first diagnosis">
-<meta property="og:description" content="Install the APK, sign in, use the doubt solver, build a practice test, read a diagnosis, update safely, and understand every message the app shows.">
+<meta property="og:description" content="Install the APK, sign in, use the doubt solver and practice tests, read a diagnosis, and turn on Focus Protection accessibility brand by brand: Samsung, Xiaomi, Vivo, OPPO, Realme, OnePlus, Pixel.">>
 <meta property="og:image" content="https://getespark.vercel.app/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -354,6 +354,18 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
   td:nth-child(3){font-size:14.4px;color:var(--ink-2);margin-top:6px;padding-left:14px;position:relative}
   td:nth-child(3)::before{content:"→";position:absolute;left:0;color:var(--ember);font-weight:800}
 }
+
+.brand-grid{display:grid;gap:12px;margin:18px 0 10px}
+@media(min-width:760px){.brand-grid{grid-template-columns:1fr 1fr}}
+.brand-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.brand-card h3{font-size:1rem;margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.brand-card h3 span{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sand-2);border-radius:999px;padding:3px 8px}
+.brand-fallback{background:linear-gradient(150deg,#FFFDF9,#FBEFE2)}
+.b-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px dashed var(--line-2);font-size:14.4px;color:var(--ink-2);line-height:1.5}
+.b-row:first-of-type{border-top:0;padding-top:0}
+.b-label{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8F2E12;padding-top:3px}
+.b-row b{color:var(--ink)}
+@media print{.brand-grid{display:block}.brand-card{page-break-inside:avoid;margin-bottom:4mm;border:1px solid #d9d5cd}.b-row{font-size:9.5pt}}
 @media(min-width:960px){.toc{display:block}}
 @media print{ .stickybar,.toc,header,footer{display:none !important} }
 </style>
@@ -429,8 +441,9 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
     <a href="#practice">6. Build a practice test</a>
     <a href="#diagnosis">7. Read a diagnosis</a>
     <a href="#focus">8. Focus sessions</a>
-    <a href="#update">9. Update ESpark</a>
-    <a href="#trouble">10. When something goes wrong</a>
+    <a href="#access">9. Focus Protection by brand</a>
+    <a href="#update">10. Update ESpark</a>
+    <a href="#trouble">11. When something goes wrong</a>
     <a class="toc-dl" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">Download the APK</a>
   </aside>
 
@@ -566,8 +579,109 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
       </ol>
     </section>
 
+
+    <section id="access">
+      <h2><span class="num">9</span> Turn on Focus Protection, brand by brand</h2>
+      <p>Focus Protection is the one part of ESpark that needs an Android permission you grant by hand. Without it the timer still runs, but ESpark cannot see which app you opened, so it cannot block the distracting ones.</p>
+
+      <div class="callout">
+        <p class="callout-title">What you are turning on</p>
+        <p>In Android's Accessibility list, ESpark appears as <b>ESpark Focus Protection</b>. Its own description reads: <i>Safeguards your study session by monitoring when distracting apps open during active Focus Mode in ESpark.</i> It watches which app comes to the front while a session is running and sends you back to ESpark when it is one you chose to block. During a session ESpark also asks for device administrator access for the anti-tamper part: it stops the power menu and uninstall from ending a session early. You can switch either off in Android Settings at any time, and ESpark works without them, just without blocking.</p>
+      </div>
+
+      <h3 class="g-h3">Step 1: turn the service on</h3>
+      <p>ESpark opens this screen for you when you tap the permission in <b>Focus Protection Settings</b>. From Android Settings the path is: <b>Settings → Accessibility → Downloaded apps → ESpark Focus Protection → turn on → Allow</b>. The middle item is named differently on each skin, which is what the table below covers.</p>
+
+      <h3 class="g-h3">Step 2: stop the phone from killing it</h3>
+      <p>Every big Android skin has two extra switches that quietly end a background timer: an autostart or auto-launch permission, and a battery setting that must be set to unrestricted. Both are on the same card for each brand.</p>
+
+      <div class="brand-grid">
+
+        <article class="brand-card">
+          <h3>Samsung <span>One UI</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Settings → <b>Accessibility</b> → <b>Installed apps</b> → <b>ESpark Focus Protection</b> → switch on → <b>Allow</b></span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span>Not needed. Samsung runs accessibility services without a separate autostart switch.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Settings → <b>Battery and device care</b> → <b>Battery</b> → <b>Background usage limits</b> → make sure ESpark is not in <b>Sleeping apps</b> or <b>Deep sleeping apps</b>, and add it to <b>Never sleeping apps</b> if it is.</span></div>
+          <div class="b-row"><span class="b-label">Also</span><span>Settings → <b>Apps</b> → <b>ESpark</b> → turn off <b>Remove permissions if app is unused</b>.</span></div>
+        </article>
+
+        <article class="brand-card">
+          <h3>Xiaomi, Redmi, POCO <span>MIUI / HyperOS</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Settings → <b>Additional settings</b> → <b>Accessibility</b> → <b>Downloaded apps</b> → <b>ESpark Focus Protection</b> → switch on. On MIUI and HyperOS tick <b>I am aware of the possible risks</b>, wait out the countdown, then tap <b>OK</b>. On newer HyperOS builds the list is called <b>Downloaded services</b>, or lives under Settings → <b>Apps</b> → <b>ESpark</b> → <b>Accessibility</b>.</span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span>Settings → <b>Apps</b> → <b>Manage apps</b> → <b>ESpark</b> → <b>Autostart</b> on. On older MIUI: <b>Security</b> app → <b>Permissions</b> → <b>Autostart</b>.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Settings → <b>Apps</b> → <b>Manage apps</b> → <b>ESpark</b> → <b>Battery saver</b> → <b>No restrictions</b>.</span></div>
+          <div class="b-row"><span class="b-label">Also</span><span>Open <b>Security</b> app → gear icon → <b>Boost speed</b> → <b>Lock apps</b> → lock ESpark, so a cleanup does not close it. On the recent-apps card, use the padlock if it is shown.</span></div>
+        </article>
+
+        <article class="brand-card">
+          <h3>Vivo, iQOO <span>Funtouch OS / OriginOS</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Settings → <b>Shortcuts &amp; accessibility</b> → <b>Accessibility</b> → <b>Downloaded apps</b> (some builds: <b>Installed services</b>) → <b>ESpark Focus Protection</b> → on → <b>Allow</b>.</span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span><b>iManager</b> app → <b>App manager</b> → <b>Autostart management</b> → allow ESpark. Also <b>iManager</b> → <b>Security scan</b> → ESpark → menu → <b>Move to trustlist</b>.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Settings → <b>Apps</b> → <b>App manager</b> → <b>ESpark</b> → <b>Battery usage</b> → <b>Allow background power usage</b>. On Android 15 and 16 this reads <b>App battery usage</b> → <b>Allow background usage</b>. On older Funtouch: iManager → <b>Utility tools</b> → <b>Battery management</b> → <b>Background power consumption management</b> → <b>Don't restrict</b>.</span></div>
+          <div class="b-row"><span class="b-label">Also</span><span>On Android 16, iManager → <b>Battery</b> → <b>Power saving management</b> → turn off <b>Sleep standby optimization</b>.</span></div>
+        </article>
+
+        <article class="brand-card">
+          <h3>OPPO <span>ColorOS</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Settings → <b>System settings</b> (Android 10 to 12: <b>Additional settings</b>) → <b>Accessibility</b> → <b>Downloaded apps</b> → <b>ESpark Focus Protection</b> → on → <b>Allow</b>.</span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span>Settings → <b>Apps</b> → <b>App management</b> → <b>ESpark</b> → <b>Allow auto launch</b>. On ColorOS 7 to 12: <b>App Management</b> → <b>App list</b> → <b>ESpark</b> → <b>Auto startup</b> and <b>Run in background</b>.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Settings → <b>Apps</b> → <b>App management</b> → <b>ESpark</b> → <b>Battery usage</b> → <b>Allow background activity</b>. Older builds: Settings → <b>Battery</b> → <b>Optimize battery use</b> → ESpark → <b>Don't optimize</b>.</span></div>
+          <div class="b-row"><span class="b-label">Also</span><span><b>Phone Manager</b> → <b>Viruses &amp; risks</b> → add ESpark to the allowlist, and <b>Clean up storage</b> → menu → <b>App cleanup exceptions</b> → add ESpark.</span></div>
+        </article>
+
+        <article class="brand-card">
+          <h3>Realme <span>realme UI</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Settings → <b>System settings</b> (or <b>Additional settings</b>) → <b>Accessibility</b> → <b>Downloaded apps</b> → <b>ESpark Focus Protection</b> → on → <b>Allow</b>. realme UI follows ColorOS closely, so the same three screens apply.</span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span>Settings → <b>Apps</b> → <b>App management</b> → <b>ESpark</b> → <b>Allow auto launch</b>.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Settings → <b>Apps</b> → <b>App management</b> → <b>ESpark</b> → <b>Battery usage</b> → <b>Allow background activity</b>.</span></div>
+        </article>
+
+        <article class="brand-card">
+          <h3>OnePlus <span>OxygenOS</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Settings → <b>System settings</b> (or <b>System</b>) → <b>Accessibility</b> → <b>Downloaded apps</b> → <b>ESpark Focus Protection</b> → on → <b>Allow</b>.</span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span>Settings → <b>Apps</b> → <b>App management</b> → <b>ESpark</b> → <b>Allow auto launch</b>. On Android 7 to 13 it is Settings → Apps → <b>Auto-launch</b>.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Settings → <b>Apps</b> → <b>App management</b> → <b>ESpark</b> → <b>Battery usage</b> → <b>Allow background activity</b>. On Android 7 to 13: Settings → <b>Battery</b> → <b>Battery optimization</b> → all apps → ESpark → <b>Don't optimize</b>.</span></div>
+          <div class="b-row"><span class="b-label">Also</span><span>Lock the ESpark card in the recent-apps view so a memory cleanup skips it.</span></div>
+        </article>
+
+        <article class="brand-card">
+          <h3>Pixel, Motorola, Nothing <span>stock Android / Nothing OS</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Settings → <b>Accessibility</b> → <b>Downloaded apps</b> → <b>ESpark Focus Protection</b> → <b>Use service</b> on → <b>Allow</b>. On some builds the list is called <b>Downloaded services</b>.</span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span>Not needed on stock Android; there is no autostart switch.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Settings → <b>Apps</b> → <b>ESpark</b> → <b>App battery usage</b> → <b>Unrestricted</b>.</span></div>
+          <div class="b-row"><span class="b-label">Also</span><span>On the same App info page turn off <b>Pause app activity if unused</b>, which otherwise resets permissions after a few weeks.</span></div>
+        </article>
+
+        <article class="brand-card brand-fallback">
+          <h3>Any other Android phone <span>fallback</span></h3>
+          <div class="b-row"><span class="b-label">Service</span><span>Open <b>Settings</b> and use the search box at the top: type <b>accessibility</b>. Open <b>Accessibility</b> → <b>Downloaded apps</b>, <b>Installed apps</b> or <b>Installed services</b> → <b>ESpark Focus Protection</b> → on → <b>Allow</b>.</span></div>
+          <div class="b-row"><span class="b-label">Autostart</span><span>Search Settings for <b>autostart</b> or <b>auto launch</b>. If the phone has it, turn ESpark on.</span></div>
+          <div class="b-row"><span class="b-label">Battery</span><span>Search Settings for <b>battery optimization</b>. Find ESpark and set it to <b>Don't optimize</b>, <b>Unrestricted</b> or <b>No restrictions</b>, whichever wording the phone uses.</span></div>
+        </article>
+
+      </div>
+
+      <h3 class="g-h3">If the switch is greyed out</h3>
+      <p>Android 13 and newer block Accessibility for apps installed outside a store until you unlock it. The switch looks broken but is not. Do this once:</p>
+      <ol class="steps-list">
+        <li>Go to <b>Settings → Apps → ESpark</b>. On Samsung it is Settings → Apps → ESpark too; on Xiaomi it is <b>Manage apps</b>, on OPPO and OnePlus <b>App management</b>, on Vivo <b>App manager</b>.</li>
+        <li>Tap the <b>three dots</b> in the top corner and choose <b>Allow restricted settings</b>. Confirm with your PIN, pattern or fingerprint if asked.</li>
+        <li>Go back to Accessibility and turn <b>ESpark Focus Protection</b> on again.</li>
+      </ol>
+
+      <h3 class="g-h3">If it turns itself off again</h3>
+      <ul class="check">
+        <li><b>After a system update or a restart.</b> Some skins switch accessibility services off after an update. Open the Accessibility list and turn it back on; the autostart and battery settings above usually survive.</li>
+        <li><b>After a "clean up" or "boost".</b> Xiaomi Security, OPPO Phone Manager and similar tools close background apps. Lock ESpark in the recents card or add it to the tool's exceptions.</li>
+        <li><b>After weeks of not opening ESpark.</b> Turn off <b>Remove permissions if app is unused</b> (Samsung, Pixel) or <b>Pause app activity if unused</b> (stock Android).</li>
+        <li><b>Battery saver on.</b> With battery saver running, several skins ignore the unrestricted setting. Plug in or turn battery saver off during a long session.</li>
+      </ul>
+
+      <p class="small">Menu names shift with OS version, region and theme, and the phone's own language changes them too. Where a path above does not match what you see, use the Settings search box: <b>accessibility</b> for the service, <b>autostart</b> for the background permission, <b>battery optimization</b> for the last one. Paths checked against Samsung's own support pages and One UI 9 manual, and against current third-party setup guides covering Android 13 to 16 for Xiaomi, Vivo, OPPO, Realme and OnePlus.</p>
+    </section>
+
     <section id="update">
-      <h2><span class="num">9</span> Update ESpark</h2>
+      <h2><span class="num">10</span> Update ESpark</h2>
       <ol class="steps-list">
         <li>Download the new APK from the same download page.</li>
         <li>Open it and tap <b>Install</b>. Do not uninstall the old version first.</li>
@@ -578,7 +692,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
     </section>
 
     <section id="trouble">
-      <h2><span class="num">10</span> When something goes wrong</h2>
+      <h2><span class="num">11</span> When something goes wrong</h2>
       <p>These are the messages ESpark actually shows, and what each one means.</p>
       <div class="table-wrap">
         <table>
