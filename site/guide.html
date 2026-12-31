@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESpark User Guide — Install, sign in, practice, and read a diagnosis</title>
+<meta name="description" content="First-time guide to ESpark on Android: install the APK, allow unknown sources, sign in, use the AI doubt solver, build a practice test, read a mistake diagnosis, update safely, and fix the messages the app shows.">
+<link rel="canonical" href="https://getespark.vercel.app/guide">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#FEFCF8">
+<meta name="application-name" content="ESpark">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ESpark">
+<meta property="og:url" content="https://getespark.vercel.app/guide">
+<meta property="og:title" content="ESpark User Guide — from install to first diagnosis">
+<meta property="og:description" content="Install the APK, sign in, use the doubt solver, build a practice test, read a diagnosis, update safely, and understand every message the app shows.">
+<meta property="og:image" content="https://getespark.vercel.app/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_IN">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ESpark User Guide — from install to first diagnosis">
+<meta name="twitter:description" content="Install the APK, sign in, use the doubt solver, build a practice test, read a diagnosis, update safely.">
+<meta name="twitter:image" content="https://getespark.vercel.app/assets/og.png">
+
+<link rel="icon" href="/assets/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{
+  font-family:"Jakarta";
+  src:url("/assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-weight:400 800;
+  font-style:normal;
+  font-display:swap;
+}
+:root{
+  --ink:#1E2A3E;
+  --ink-2:#3B4A61;
+  --muted:#66738B;
+  --cream:#FEFCF8;
+  --sand:#F7EADC;
+  --sand-2:#FBEFE2;
+  --ember:#E2552B;
+  --ember-dark:#A2350F;
+  --amber:#F08A2E;
+  --line:rgba(30,42,62,.10);
+  --line-2:rgba(30,42,62,.06);
+  --radius:22px;
+  --max:1080px;
+  --pad:clamp(18px,5vw,40px);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  margin:0;
+  font-family:"Jakarta",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:var(--ink);
+  background:var(--cream);
+  font-size:17px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.08;margin:0}
+p{margin:0}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--pad)}
+.eyebrow{
+  font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:#B93E1C;display:flex;align-items:center;gap:10px;
+}
+.eyebrow::before{content:"";width:26px;height:2px;background:var(--ember);border-radius:2px}
+.skip{position:absolute;left:-9999px;top:0}
+.skip:focus{left:8px;top:8px;background:#fff;padding:10px 14px;border-radius:10px;z-index:99}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:40;background:rgba(254,252,248,.86);backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid var(--line-2)}
+.bar{display:flex;align-items:center;gap:14px;height:66px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.02em;text-decoration:none}
+.brand img{width:30px;height:30px}
+nav{margin-left:auto;display:none;gap:26px;font-size:14.5px;font-weight:600;color:var(--ink-2)}
+nav a{text-decoration:none}
+nav a:hover{color:var(--ember)}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  font-family:inherit;font-weight:700;font-size:16px;text-decoration:none;
+  border:0;border-radius:999px;cursor:pointer;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--amber),var(--ember) 62%);
+  color:#fff;padding:16px 26px;
+  box-shadow:0 10px 26px -10px rgba(226,85,43,.75), inset 0 1px 0 rgba(255,255,255,.28);
+  transition:transform .16s ease, box-shadow .16s ease;
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 16px 30px -12px rgba(226,85,43,.8)}
+.btn-primary:active{transform:translateY(0)}
+.btn-sm{padding:11px 18px;font-size:14.5px}
+.head-cta{margin-left:auto;display:none}
+@media(min-width:860px){
+  nav{display:flex}
+  .head-cta{display:inline-flex;margin-left:0}
+  .bar{height:74px}
+}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;padding:clamp(30px,5vw,56px) 0 clamp(40px,6vw,72px)}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(720px 420px at 78% 12%, #FBE7D4 0%, rgba(251,231,212,0) 62%),
+    radial-gradient(600px 380px at 8% 92%, #F7EADC 0%, rgba(247,234,220,0) 60%);
+  pointer-events:none;
+}
+.hero .wrap{position:relative}
+.hero-grid{display:grid;gap:clamp(30px,5vw,54px);align-items:center}
+@media(min-width:900px){.hero-grid{grid-template-columns:1.06fr .94fr}}
+h1{font-size:clamp(2.5rem,7.2vw,4.35rem);font-weight:800;margin:18px 0 0}
+h1 .mark{position:relative;white-space:nowrap}
+h1 .mark svg{position:absolute;left:-2%;right:-2%;bottom:-.22em;width:104%;height:.34em;overflow:visible}
+.lede{margin-top:20px;font-size:clamp(1.02rem,2.4vw,1.2rem);color:var(--ink-2);max-width:36ch}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:28px}
+.btn-primary .ico{width:20px;height:20px;flex:none}
+.link-quiet{font-weight:600;font-size:15px;color:var(--ink-2);text-decoration:none;border-bottom:1.5px solid var(--line)}
+.link-quiet:hover{color:var(--ember);border-color:var(--ember)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.chip b{font-weight:800;color:var(--ink)}
+.free{background:var(--sand-2);border-color:rgba(226,85,43,.22);color:#8F2E12}
+
+/* phone */
+.phone-wrap{position:relative;display:flex;justify-content:center;padding:10px 0}
+.phone{
+  position:relative;width:min(290px,72vw);aspect-ratio:290/590;border-radius:42px;
+  background:linear-gradient(160deg,#2A3242,#141B27);
+  padding:11px;box-shadow:0 40px 70px -34px rgba(30,42,62,.55), 0 0 0 1px rgba(30,42,62,.18);
+  transform:rotate(-1.6deg);
+}
+.screen{
+  height:100%;border-radius:32px;background:var(--cream);overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:22px;text-align:center;
+}
+.screen img{width:44%;max-width:120px}
+.screen .nm{font-weight:800;font-size:20px;letter-spacing:-.02em}
+.screen .ver{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.screen .tag{font-size:12.5px;color:var(--muted);max-width:20ch;line-height:1.45}
+.float{
+  position:absolute;background:#fff;border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 18px 34px -22px rgba(30,42,62,.45);padding:10px 13px;font-size:12.5px;font-weight:700;
+  display:flex;align-items:center;gap:8px;color:var(--ink-2);
+}
+.float .dot{width:7px;height:7px;border-radius:50%;background:var(--ember);flex:none}
+.f1{top:16%;left:max(0px,4%);}
+.f2{bottom:22%;right:max(0px,2%);}
+.f3{bottom:6%;left:max(0px,10%);}
+@media(max-width:760px){.phone-wrap{display:none}}
+@media(max-width:520px){.float{font-size:11.5px;padding:8px 11px}.phone{width:min(232px,60vw);border-radius:34px;padding:9px}.screen{border-radius:26px;gap:10px}.screen img{width:40%}.screen .tag{display:none}.phone-wrap{padding:2px 0 6px}.hero{padding-top:22px}}
+
+/* ---------- sections ---------- */
+section{padding:clamp(46px,7vw,84px) 0}
+.sec-head{max-width:56ch}
+h2{font-size:clamp(1.75rem,4.4vw,2.6rem);font-weight:800;margin-top:14px}
+.sub{margin-top:14px;color:var(--muted);font-size:1.02rem;max-width:52ch}
+.rule{height:1px;background:var(--line);margin:0}
+
+.grid{display:grid;gap:16px;margin-top:34px}
+@media(min-width:760px){.grid.three{grid-template-columns:repeat(3,1fr)}.grid.two{grid-template-columns:repeat(2,1fr)}}
+.card{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:26px 24px;
+  transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.card:hover{transform:translateY(-2px);box-shadow:0 22px 40px -30px rgba(30,42,62,.5);border-color:rgba(226,85,43,.28)}
+.ico-box{
+  width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
+  background:var(--sand-2);color:var(--ember-dark);margin-bottom:16px;
+}
+.ico-box svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card h3{font-size:1.09rem;font-weight:800;letter-spacing:-.01em}
+.card p{margin-top:8px;color:var(--ink-2);font-size:15.4px;line-height:1.58}
+
+/* diagnosis illustration */
+.diag{
+  margin-top:34px;background:linear-gradient(150deg,#FFFDF9,#FBEFE2);
+  border:1px solid rgba(226,85,43,.18);border-radius:26px;padding:clamp(22px,4vw,34px);
+  display:grid;gap:20px;
+}
+@media(min-width:800px){.diag{grid-template-columns:1.1fr .9fr;align-items:center}}
+.diag .tagline{font-size:12.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ember-dark)}
+.diag h3{font-size:clamp(1.3rem,3vw,1.7rem);margin-top:10px}
+.diag p{color:var(--ink-2);margin-top:10px;font-size:15.6px}
+.diag-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 20px 40px -32px rgba(30,42,62,.55)}
+.diag-row{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:9px 0;border-bottom:1px dashed var(--line-2)}
+.diag-row:last-child{border:0}
+.diag-row > span:first-child{color:var(--muted);font-weight:600}
+.diag-row .pill{color:#8F2E12}
+.diag-row span:last-child{font-weight:700;text-align:right}
+.diag-row span:first-child{flex:none}
+.wrong{color:var(--ember-dark)}
+.pill{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--sand-2);color:#8F2E12;border-radius:999px;padding:4px 10px}
+
+/* steps */
+.steps{counter-reset:s;display:grid;gap:14px;margin-top:32px}
+@media(min-width:760px){.steps{grid-template-columns:repeat(3,1fr)}}
+.step{position:relative;padding:24px;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+.step::before{
+  counter-increment:s;content:counter(s);
+  display:grid;place-items:center;width:34px;height:34px;border-radius:11px;
+  background:var(--ink);color:#fff;font-weight:800;font-size:15px;margin-bottom:14px;
+}
+.step h3{font-size:1.02rem}
+.step p{margin-top:7px;color:var(--ink-2);font-size:15px}
+
+/* install */
+.install{background:var(--ink);color:#F3F1EC;border-radius:0}
+.install .eyebrow{color:#F6B48E}
+.install .eyebrow::before{background:#F6B48E}
+.install h2{color:#fff}
+.install .sub{color:rgba(243,241,236,.72)}
+.ol{margin:32px 0 0;padding:0;list-style:none;counter-reset:i;display:grid;gap:14px;max-width:760px}
+.ol li{counter-increment:i;position:relative;padding:16px 18px 16px 56px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.10);border-radius:16px;font-size:15.4px;color:rgba(243,241,236,.9)}
+.ol li::before{
+  content:counter(i);position:absolute;left:16px;top:15px;width:26px;height:26px;border-radius:9px;
+  background:#F08A2E;color:#22160B;font-weight:800;font-size:13.5px;display:grid;place-items:center;
+}
+.ol b{color:#fff}
+.note{
+  margin-top:18px;max-width:760px;border-left:3px solid #F08A2E;padding:12px 0 12px 16px;
+  color:rgba(243,241,236,.72);font-size:14.6px;
+}
+
+/* specs */
+.specs{display:grid;gap:0;margin-top:30px;border-top:1px solid var(--line)}
+.specs div{display:flex;justify-content:space-between;gap:18px;padding:15px 2px;border-bottom:1px solid var(--line);font-size:15.4px}
+.specs dt{color:var(--muted);font-weight:600;margin:0}
+.specs dd{margin:0;font-weight:700;text-align:right;word-break:break-word}
+.hash{
+  margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+}
+.hash code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.4px;color:var(--ink-2);word-break:break-all}
+.copy{margin-left:auto;font:inherit;font-size:12.5px;font-weight:700;color:#8F2E12;background:var(--sand-2);border:0;border-radius:999px;padding:7px 13px;cursor:pointer}
+
+/* faq */
+details{border-bottom:1px solid var(--line);padding:18px 0}
+details summary{cursor:pointer;font-weight:700;font-size:1.02rem;list-style:none;display:flex;justify-content:space-between;gap:16px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";color:var(--ember);font-weight:800;font-size:1.3rem;line-height:1}
+details[open] summary::after{content:"–"}
+details p{margin-top:12px;color:var(--ink-2);font-size:15.4px;max-width:70ch}
+
+/* final cta */
+.final{background:linear-gradient(160deg,var(--sand-2),var(--cream) 70%);border-top:1px solid var(--line);text-align:center}
+.final h2{margin-top:0}
+.final .cta-row{justify-content:center}
+.final .chips{justify-content:center}
+
+/* footer */
+footer{border-top:1px solid var(--line);padding:34px 0 96px;font-size:14px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:16px 26px;align-items:center}
+.foot a{text-decoration:none;font-weight:600;color:var(--ink-2)}
+.foot a:hover{color:var(--ember)}
+.foot .sp{margin-left:auto}
+
+/* mobile sticky bar */
+.stickybar{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(254,252,248,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);
+  display:flex;align-items:center;gap:12px;
+}
+.stickybar .btn-primary{flex:1;padding:14px 18px;font-size:15.5px}
+.stickybar .sz{font-size:12px;font-weight:700;color:var(--muted);line-height:1.25;text-align:right}
+@media(min-width:860px){.stickybar{display:none}footer{padding-bottom:34px}}
+
+/* reveal */
+.rv{opacity:1}
+@media(prefers-reduced-motion:reduce){.rv,.rv.in{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+:focus-visible{outline:3px solid rgba(226,85,43,.55);outline-offset:3px;border-radius:6px}
+
+/* ---------- guide page ---------- */
+.guide-hero{padding:clamp(26px,4.5vw,48px) 0 clamp(10px,2vw,18px)}
+.g-h1{font-size:clamp(2rem,5.4vw,3.3rem);margin-top:16px}
+.g-h2-plain{font-size:clamp(1.6rem,4vw,2.2rem)}
+.g-h3{font-size:1.1rem;margin-top:26px}
+.guide-layout{display:grid;gap:34px;padding-bottom:clamp(40px,6vw,70px)}
+.guide{min-width:0;max-width:100%}
+.table-wrap{max-width:100%}
+@media(min-width:960px){
+  .guide-layout{grid-template-columns:220px minmax(0,1fr);gap:56px;align-items:start}
+  .toc{position:sticky;top:96px;display:block}
+}
+.toc{display:none;font-size:14.2px;line-height:1.5;border-left:2px solid var(--line);padding-left:16px}
+.toc-title{font-size:11.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.toc a{display:block;color:var(--ink-2);text-decoration:none;padding:5px 0;font-weight:600}
+.toc a:hover{color:var(--ember)}
+.toc .toc-dl{margin-top:14px;color:#8F2E12;font-weight:800}
+.guide section{padding:0;margin-bottom:clamp(34px,5vw,52px);scroll-margin-top:90px}
+.guide h2{font-size:clamp(1.35rem,3.4vw,1.85rem);display:flex;gap:12px;align-items:baseline;margin-bottom:14px}
+.guide h2 .num{
+  flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;
+  background:var(--ink);color:#fff;font-size:14px;font-weight:800;transform:translateY(2px)
+}
+.guide p{color:var(--ink-2);font-size:16.2px;margin-bottom:14px}
+.guide p.small{font-size:14.6px;color:var(--muted)}
+.steps-list{margin:16px 0 18px;padding:0;list-style:none;counter-reset:g;display:grid;gap:11px}
+.steps-list li{
+  counter-increment:g;position:relative;padding:13px 16px 13px 50px;
+  background:#fff;border:1px solid var(--line);border-radius:14px;font-size:15.6px;color:var(--ink-2)
+}
+.steps-list li::before{
+  content:counter(g);position:absolute;left:14px;top:12px;width:24px;height:24px;border-radius:8px;
+  background:var(--sand-2);color:#8F2E12;font-weight:800;font-size:12.5px;display:grid;place-items:center
+}
+.steps-list b{color:var(--ink)}
+.check{margin:14px 0 18px;padding:0;list-style:none;display:grid;gap:10px}
+.check li{position:relative;padding-left:26px;font-size:15.6px;color:var(--ink-2)}
+.check li::before{
+  content:"";position:absolute;left:4px;top:9px;width:7px;height:7px;border-radius:50%;
+  background:linear-gradient(135deg,var(--amber),var(--ember))
+}
+.check b{color:var(--ink)}
+.callout{
+  background:linear-gradient(150deg,#FFFDF9,#FBEFE2);border:1px solid rgba(226,85,43,.2);
+  border-radius:16px;padding:16px 18px;margin:18px 0
+}
+.callout-title{font-weight:800;color:#8F2E12;font-size:14px;letter-spacing:.02em;margin-bottom:6px !important}
+.callout p{font-size:15.2px;margin:0}
+.screens{display:grid;gap:12px;margin-top:18px}
+@media(min-width:720px){.screens{grid-template-columns:1fr 1fr}}
+.screen-row{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.screen-row h3{font-size:1rem;margin-bottom:6px}
+.screen-row p{font-size:14.8px;margin:0;line-height:1.5}
+.table-wrap{overflow-x:auto;margin:16px 0 8px;border:1px solid var(--line);border-radius:14px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:14.6px;min-width:560px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink-2)}
+th{background:var(--sand-2);color:var(--ink);font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;font-weight:800}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:700;color:var(--ink);width:34%}
+.guide-end{background:linear-gradient(160deg,var(--sand-2),#fff 70%);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,4vw,32px)}
+.guide-end p{max-width:56ch}
+
+@media(max-width:640px){
+  .table-wrap{border:0;background:transparent;overflow:visible}
+  table{min-width:0;width:100%;display:block}
+  thead{display:none}
+  tbody{display:grid;gap:10px}
+  tr{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  td{display:block;border:0;padding:0;width:auto !important}
+  td:first-child{font-weight:800;color:var(--ink);font-size:15px;margin-bottom:4px}
+  td:nth-child(2){font-size:14.2px;color:var(--muted)}
+  td:nth-child(3){font-size:14.4px;color:var(--ink-2);margin-top:6px;padding-left:14px;position:relative}
+  td:nth-child(3)::before{content:"→";position:absolute;left:0;color:var(--ember);font-weight:800}
+}
+@media(min-width:960px){.toc{display:block}}
+@media print{ .stickybar,.toc,header,footer{display:none !important} }
+</style>
+
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@graph":[
+    {
+      "@type":"HowTo",
+      "@id":"https://getespark.vercel.app/guide#install",
+      "name":"Install ESpark on Android",
+      "description":"Install the ESpark APK on an Android phone, including allowing installs from unknown sources and getting past the Play Protect prompt.",
+      "totalTime":"PT5M",
+      "tool":[{"@type":"HowToTool","name":"An Android phone running Android 7.0 or newer"}],
+      "step":[
+        {"@type":"HowToStep","name":"Download the APK","text":"Tap Download APK and wait for the 105 MB file to finish downloading."},
+        {"@type":"HowToStep","name":"Open the file","text":"Open it from the notification shade, or from Files then Downloads."},
+        {"@type":"HowToStep","name":"Allow installs from this source","text":"On the prompt, tap Settings and turn on Allow from this source for the browser or file manager you used."},
+        {"@type":"HowToStep","name":"Install","text":"Tap Install, then Install anyway if Play Protect warns, then Open."},
+        {"@type":"HowToStep","name":"Sign in","text":"Choose Create Account or Sign In, or continue with Google."}
+      ]
+    },
+    {
+      "@type":"BreadcrumbList",
+      "itemListElement":[
+        {"@type":"ListItem","position":1,"name":"ESpark","item":"https://getespark.vercel.app/"},
+        {"@type":"ListItem","position":2,"name":"User guide","item":"https://getespark.vercel.app/guide"}
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#guide-main">Skip to content</a>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/"><img src="/assets/icon-192.png" width="30" height="30" alt="ESpark app icon">ESpark</a>
+    <nav aria-label="Sections">
+      <a href="/#features">Features</a>
+      <a href="/guide" aria-current="page">Guide</a>
+      <a href="/#install">Install</a>
+      <a href="/#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-primary btn-sm head-cta" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">Download APK</a>
+  </div>
+</header>
+
+<main id="guide-main">
+<div class="wrap guide-hero">
+  <p class="eyebrow">User guide</p>
+  <h1 class="g-h1">ESpark, from install<br>to first diagnosis</h1>
+  <p class="lede">Everything a first-time user needs: installing the APK, signing in, using each screen, updating later, and what every error message actually means. Written to be read on a phone.</p>
+  <div class="chips">
+    <span class="chip">Android <b>7.0+</b></span>
+    <span class="chip">Version <b>1.0.3</b></span>
+    <span class="chip"><b>105 MB</b></span>
+    <span class="chip free">About 10 minutes to set up</span>
+  </div>
+</div>
+
+<div class="wrap guide-layout">
+
+  <aside class="toc" aria-label="On this page">
+    <p class="toc-title">On this page</p>
+    <a href="#need">1. What you need</a>
+    <a href="#install">2. Install the APK</a>
+    <a href="#first-open">3. First launch and sign-in</a>
+    <a href="#tour">4. What is on each screen</a>
+    <a href="#doubt">5. Solve a doubt</a>
+    <a href="#practice">6. Build a practice test</a>
+    <a href="#diagnosis">7. Read a diagnosis</a>
+    <a href="#focus">8. Focus sessions</a>
+    <a href="#update">9. Update ESpark</a>
+    <a href="#trouble">10. When something goes wrong</a>
+    <a class="toc-dl" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">Download the APK</a>
+  </aside>
+
+  <main class="guide">
+
+    <section id="need">
+      <h2><span class="num">1</span> What you need</h2>
+      <ul class="check">
+        <li><b>An Android phone on Android 7.0 or newer.</b> Most phones from 2017 onward are fine.</li>
+        <li><b>About 105 MB of free space</b> for the download, and room for the app's own files after that.</li>
+        <li><b>Wi-Fi, if you have it.</b> The APK is 105 MB, so mobile data will use that much.</li>
+        <li><b>An account.</b> You can create one in the app with an email address, or sign in with Google.</li>
+        <li><b>An internet connection while you use it.</b> The doubt solver and the diagnosis run on ESpark's servers, not on the phone.</li>
+      </ul>
+    </section>
+
+    <section id="install">
+      <h2><span class="num">2</span> Install the APK</h2>
+      <p>ESpark is not on the Play Store yet, so you install the file yourself. This is a normal Android install, not a hack.</p>
+      <ol class="steps-list">
+        <li><b>Tap Download APK.</b> The page you came from has the button, and the file is <a href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">ESpark-1.0.3.apk</a>. Wait for the download to finish.</li>
+        <li><b>Open the file.</b> Pull down the notification shade and tap the finished download, or open <b>Files</b> (or your file manager), then <b>Downloads</b>, then tap the APK.</li>
+        <li><b>Allow installs from this source.</b> Android will say it cannot install apps from this source. Tap <b>Settings</b> on that prompt, turn on <b>Allow from this source</b> for the browser or file manager you used, then press back.</li>
+        <li><b>Tap Install.</b> If Play Protect says the app is not from the Play Store, tap <b>Install anyway</b>. Then tap <b>Open</b>.</li>
+        <li><b>Let the permissions be asked in context.</b> ESpark asks for the camera and photos when you first attach a question, and for notifications when you first use reminders. You can say no and still use the rest.</li>
+      </ol>
+      <div class="callout">
+        <p class="callout-title">If the browser blocks the download</p>
+        <p>Chrome sometimes warns that this type of file can harm your device. Tap <b>Download anyway</b>. If the download stops at 99% or fails, free some space and try again on Wi-Fi. The file is 110,080,744 bytes; a smaller file means the download was cut off, so delete it and download again.</p>
+      </div>
+    </section>
+
+    <section id="first-open">
+      <h2><span class="num">3</span> First launch and sign-in</h2>
+      <p>The account is what keeps your work. Your tests, wrong answers, diagnoses, focus sessions and streak are stored against it, and the same account works in the ESpark web app. Nothing is stored only on the phone, so a new phone with the same sign-in has your history.</p>
+      <ol class="steps-list">
+        <li>Open <b>ESpark</b> from your app drawer.</li>
+        <li>On the welcome screen, choose <b>Create Account</b> if you are new, or <b>Sign In</b> if you already have one.</li>
+        <li>For a new account, fill in <b>Full Name</b>, <b>Target Exam</b> (for example NEET or JEE), your email and a password, then tap <b>Create Account</b>.</li>
+        <li>In a hurry? Tap <b>Sign up with Google</b> and pick your Google account instead of typing a password.</li>
+        <li>You land on the home dashboard. If you close the app, you stay signed in until the session expires.</li>
+      </ol>
+      <p class="small">If ESpark ever says <b>Your session expired. Please sign in again to continue.</b>, sign in again with the same account. Your tests and mistakes are on the account, not in the session, so nothing is lost.</p>
+    </section>
+
+    <section id="tour">
+      <h2><span class="num">4</span> What is on each screen</h2>
+      <div class="screens">
+        <div class="screen-row">
+          <h3>Home</h3>
+          <p>Your dashboard: study streak, recent activity and the shortcuts into practice, doubts and focus. Start here every session.</p>
+        </div>
+        <div class="screen-row">
+          <h3>AI Doubt Solver</h3>
+          <p>Ask a question in words, or attach a photo of it. You get a worked explanation, not just an answer, and it is saved in your solved doubts.</p>
+        </div>
+        <div class="screen-row">
+          <h3>Personalized Practice</h3>
+          <p>Build a test by picking your exam, class and NCERT chapters, or sit a full mock exam with a timer.</p>
+        </div>
+        <div class="screen-row">
+          <h3>Mistake Analysis</h3>
+          <p>Every wrong answer in one place, with the reason behind it and a follow-up drill for the ones that repeat.</p>
+        </div>
+        <div class="screen-row">
+          <h3>ESpark Analytics</h3>
+          <p>Accuracy by chapter and the mistake categories you hit most, so you can see where the marks leak.</p>
+        </div>
+        <div class="screen-row">
+          <h3>Focus Protection</h3>
+          <p>A study timer that blocks the apps you choose for the length of the session, so the phone stops interrupting.</p>
+        </div>
+        <div class="screen-row">
+          <h3>Leaderboard &amp; Trophies</h3>
+          <p>Ranks for focus time, so a session counts for something beyond the session.</p>
+        </div>
+        <div class="screen-row">
+          <h3>Student Profile and More</h3>
+          <p>Your name, target exam, theme, permissions, help and the About row. Sign out from here.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="doubt">
+      <h2><span class="num">5</span> Solve a doubt</h2>
+      <ol class="steps-list">
+        <li>Open <b>AI Doubt Solver</b>.</li>
+        <li>Type the question in the box. There is a hint in it: <i>Ask any doubt, or attach an image / PDF above</i>.</li>
+        <li>If you have the question on paper, tap <b>Camera</b> and photograph it, or tap <b>Gallery</b> to pick a screenshot. <b>PDF</b> attaches a page instead. Attachments must be under 10 MB.</li>
+        <li>Optionally set <b>Subject / Context</b> so the answer matches your syllabus.</li>
+        <li>Tap <b>Solve Doubt</b>. While it works you will see <b>Retrieving RAG Knowledge...</b>.</li>
+        <li>Read the answer, then the <b>KEY TAKEAWAYS</b> under it. That is the part worth writing in your notes.</li>
+        <li>Every solved doubt stays under <b>SOLVED EXPLANATIONS</b>, so you can come back to it before an exam instead of asking again.</li>
+      </ol>
+    </section>
+
+    <section id="practice">
+      <h2><span class="num">6</span> Build a practice test</h2>
+      <ol class="steps-list">
+        <li>Open <b>Personalized Practice</b>. The screen is called <b>Practice &amp; Mock Exam</b>.</li>
+        <li><b>Step 1: Exam &amp; class target.</b> Pick your exam and your current class level.</li>
+        <li><b>Step 2: Subject selection.</b> Pick one subject, or several for a mixed test.</li>
+        <li><b>Step 3: Official NCERT chapters.</b> Choose the chapters you want. Use <b>Search NCERT chapter or topic...</b> if you know the name.</li>
+        <li>Start the test. Questions come from the chapters you picked, with a timer.</li>
+        <li>Answer and submit. The result screen grades the attempt and moves straight into the diagnosis for anything you got wrong.</li>
+      </ol>
+      <div class="callout">
+        <p class="callout-title">Your own material</p>
+        <p>ESpark can also read your own documents (PDF, TXT or Markdown, up to 10 MB) and build questions from that text. That upload is in the ESpark web app on the same account, not inside the phone app, so the phone app is the place to practise and the web app is the place to add files.</p>
+      </div>
+    </section>
+
+    <section id="diagnosis">
+      <h2><span class="num">7</span> Read a diagnosis</h2>
+      <p>After you submit a test, the result screen shows your <b>Accuracy</b> and a note that the attempt was graded by AI. Below that is <b>Cognitive Diagnosis &amp; Root Cause</b> for each wrong answer.</p>
+      <ul class="check">
+        <li><b>Your Answer</b> and <b>Correct Answer</b> side by side, so you see the slip itself.</li>
+        <li><b>AI Root Cause Analysis</b>: the misconception behind the wrong answer, not just the right option.</li>
+        <li><b>Follow-up Practice Drill</b>: a short set aimed at that same weakness.</li>
+        <li><b>View in Mistakes Hub</b>: saves it to Mistake Analysis, where it stays until you have beaten it.</li>
+      </ul>
+      <p>If you got everything right, the screen says <b>Outstanding! Zero Gaps Detected</b> and there is nothing to diagnose. If the AI could not produce a diagnosis, ESpark says so plainly and offers a retry rather than writing a generic reason. That is deliberate: a made-up reason would teach you the wrong fix.</p>
+    </section>
+
+    <section id="focus">
+      <h2><span class="num">8</span> Focus sessions</h2>
+      <ol class="steps-list">
+        <li>Open <b>Focus Protection</b> and answer <b>What are you mastering right now?</b> with the topic you are studying.</li>
+        <li>Pick a session length: <b>25</b>, <b>50</b> or <b>90</b> minutes.</li>
+        <li>In <b>Focus Protection Settings</b>, choose the apps to block. Use <b>Search installed applications...</b> to find them.</li>
+        <li>Start the session and leave the phone face down. Android will ask for notification or usage access the first time; without it the app cannot tell which app is in front.</li>
+        <li>Finished sessions count towards your streak and the leaderboard.</li>
+      </ol>
+    </section>
+
+    <section id="update">
+      <h2><span class="num">9</span> Update ESpark</h2>
+      <ol class="steps-list">
+        <li>Download the new APK from the same download page.</li>
+        <li>Open it and tap <b>Install</b>. Do not uninstall the old version first.</li>
+        <li>Installing over the old app keeps your data, your streak and your saved doubts, because every ESpark build published here is signed with the same key.</li>
+        <li>To check which version you are on: open Android <b>Settings</b>, then <b>Apps</b>, then <b>ESpark</b>. The version is listed there. The current build is <b>1.0.3</b>.</li>
+      </ol>
+      <p class="small">You only need to uninstall first if Android says the app cannot be installed over the existing one. That happens when the installed copy came from a different signing key, which is not the case for any build on the download page.</p>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="num">10</span> When something goes wrong</h2>
+      <p>These are the messages ESpark actually shows, and what each one means.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>What you see</th><th>What it means</th><th>What to do</th></tr></thead>
+          <tbody>
+            <tr><td>Your session expired. Please sign in again to continue.</td><td>Your sign-in timed out, usually after days of not opening the app.</td><td>Sign in again with the same account. Your tests and mistakes are still there.</td></tr>
+            <tr><td>ESpark is busy right now. Try again in about 2 minutes.</td><td>You hit the usage limit, or the AI service is at capacity.</td><td>Wait the number of minutes it names, then send it again.</td></tr>
+            <tr><td>The AI service took too long to answer. Please try again.</td><td>The model timed out on a hard question.</td><td>Send it again. A photo of a long question is worth cropping to just that question first.</td></tr>
+            <tr><td>The attachment is too large. Please choose a file smaller than 10 MB.</td><td>The photo or PDF is over the limit.</td><td>Crop the photo, or send one page instead of the whole file.</td></tr>
+            <tr><td>You're offline. Check your internet connection.</td><td>The phone has no working connection.</td><td>Turn data or Wi-Fi back on and retry. Saved screens still open.</td></tr>
+            <tr><td>ESpark is having trouble reaching its data. Please try again in a moment.</td><td>A server-side hiccup, not your account.</td><td>Try again in a minute. Nothing was lost.</td></tr>
+            <tr><td>That item is no longer available.</td><td>The test or doubt was deleted, or it belongs to another account.</td><td>Go back to the list and reopen it from there.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3 class="g-h3">If ESpark will not install</h3>
+      <ul class="check">
+        <li><b>App not installed.</b> Usually an older copy with a different signature, or too little free space. Uninstall the old ESpark, then install the new file.</li>
+        <li><b>Blocked by Play Protect.</b> Tap <b>More details</b>, then <b>Install anyway</b>. Play Protect warns about every app it has not seen before, not only unsafe ones.</li>
+        <li><b>Parse error.</b> The download was cut off. Check the file is exactly 110,080,744 bytes, delete it and download again.</li>
+        <li><b>The Install button stays grey.</b> Go back to the settings you opened in step 3 and make sure <b>Allow from this source</b> is on for the app you are opening the file from, not for a different one.</li>
+      </ul>
+    </section>
+
+    <section class="guide-end">
+      <h2 class="g-h2-plain">That is the whole loop</h2>
+      <p>Add a chapter, sit a test, read one diagnosis, fix the cause. Repeat with the chapter you are weakest at. Everything else in the app is there to make that loop shorter.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+          Download APK · 105 MB
+        </a>
+        <a class="link-quiet" href="/">Back to the download page →</a>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" style="font-size:15px"><img src="/assets/icon-192.png" width="22" height="22" alt="">ESpark</a>
+    <a href="/#features">Features</a>
+    <a href="/guide">Guide</a>
+    <a href="/#install">Install</a>
+    <a href="/#faq">FAQ</a>
+    <a href="https://github.com/imutkarshh07/espark-releases" rel="noopener">Releases</a>
+    <span class="sp">© 2026 ESpark · Android APK download</span>
+  </div>
+</footer>
+
+<div class="stickybar">
+  <a class="btn btn-primary" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+    Download APK
+  </a>
+  <span class="sz">v1.0.3<br>105 MB</span>
+</div>
+</body>
+</html>
