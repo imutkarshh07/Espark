@@ -1,0 +1,28 @@
+# ESpark
+
+> ESpark is a free Android study app. It turns your own notes and PDFs into practice tests and mock exams, gives worked step-by-step solutions to photographed doubts, and diagnoses why each wrong answer was wrong. Distributed as a direct APK download, not through the Play Store.
+
+## Download
+
+- [ESpark 1.0.3 APK](https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk): 110,080,744 bytes, package com.espark.app, Android 7.0+, SHA-256 2d6e662821443bd035e53dd5434f3b68b1d0c26fc676082f4cf29a0851fd65a3
+- [All ESpark releases](https://github.com/imutkarshh07/espark-releases)
+
+## What it does
+
+- AI doubt solver: photograph a question, diagram or page of notes and get a worked solution.
+- Practice from your own material: PDF, TXT and Markdown files are indexed and turned into tests; NCERT chapter practice and full mock exams included.
+- Mistake diagnosis: every wrong answer gets a category, a reason and a confidence score, or an explicit failure instead of a template.
+- Analytics: chapter-level accuracy and weak topics.
+- Focus mode: a session timer with app protection.
+
+## Install
+
+Download the APK, open it, allow installs from your browser or file manager when Android asks, then install. Installing over an older version keeps your data.
+
+## Facts
+
+- Version: 1.0.3 (versionCode 4), updated 29 December 2026
+- Package: com.espark.app
+- Size: 105 MB
+- Price: free
+- Platform: Android 7.0 and up

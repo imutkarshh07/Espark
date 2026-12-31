@@ -1,0 +1,13 @@
+{
+  "name": "ESpark — Android APK download",
+  "short_name": "ESpark",
+  "description": "Download the ESpark Android study app: AI doubt solver, practice tests from your own notes, and a diagnosis of every wrong answer.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#FEFCF8",
+  "theme_color": "#FEFCF8",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
