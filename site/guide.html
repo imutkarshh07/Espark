@@ -144,6 +144,7 @@ h1 .mark svg{position:absolute;left:-2%;right:-2%;bottom:-.22em;width:104%;heigh
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
   padding:22px;text-align:center;
 }
+.screen picture{display:contents}
 .screen img{width:44%;max-width:120px}
 .screen .nm{font-weight:800;font-size:20px;letter-spacing:-.02em}
 .screen .ver{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
@@ -159,6 +160,31 @@ h1 .mark svg{position:absolute;left:-2%;right:-2%;bottom:-.22em;width:104%;heigh
 .f3{bottom:6%;left:max(0px,10%);}
 @media(max-width:760px){.phone-wrap{display:none}}
 @media(max-width:520px){.float{font-size:11.5px;padding:8px 11px}.phone{width:min(232px,60vw);border-radius:34px;padding:9px}.screen{border-radius:26px;gap:10px}.screen img{width:40%}.screen .tag{display:none}.phone-wrap{padding:2px 0 6px}.hero{padding-top:22px}}
+
+/* ---------- screens ---------- */
+.screens{padding-top:clamp(6px,1.6vw,16px)}
+.shots{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px;padding:0}
+.shot{margin:0}
+.shot-frame{background:linear-gradient(160deg,#2A3242,#141B27);padding:8px;border-radius:26px;box-shadow:0 26px 44px -30px rgba(30,42,62,.55),0 0 0 1px rgba(30,42,62,.14)}
+.shot-frame img{display:block;width:100%;height:auto;border-radius:19px;background:#FEFCF8}
+.shot-link{display:block;border-radius:26px;text-decoration:none}
+.shot-link:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
+.shot-link:hover .shot-frame{box-shadow:0 30px 50px -28px rgba(30,42,62,.6),0 0 0 1px rgba(226,85,43,.35)}
+.shot-zoom{display:none}
+@media(min-width:761px){.shot-zoom{display:block;margin-top:9px;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:center}}
+.shot figcaption{margin-top:14px;font-size:14.6px;line-height:1.5;color:var(--ink-2)}
+.shot figcaption b{display:block;font-size:15.4px;font-weight:800;color:var(--ink);letter-spacing:-.01em;margin-bottom:3px}
+.swipe{display:none}
+@media(max-width:1000px){.shots{grid-template-columns:repeat(2,1fr);gap:20px}}
+@media(max-width:760px){
+  .shots{display:flex;grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;
+    margin-left:calc(var(--pad) * -1);margin-right:calc(var(--pad) * -1);padding:2px var(--pad) 6px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .shots::-webkit-scrollbar{display:none}
+  .shots li{flex:0 0 min(70%,268px);scroll-snap-align:center}
+  .shot figcaption{font-size:13.9px;margin-top:11px}
+  .swipe{display:block;margin-top:10px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+}
 
 /* ---------- sections ---------- */
 section{padding:clamp(46px,7vw,84px) 0}
@@ -412,7 +438,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
       <a href="/#install">Install</a>
       <a href="/#faq">FAQ</a>
     </nav>
-    <a class="btn btn-primary btn-sm head-cta" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">Download APK</a>
+    <a class="btn btn-primary btn-sm head-cta" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.4/ESpark-1.0.4.apk" rel="noopener">Download APK</a>
   </div>
 </header>
 
@@ -423,7 +449,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
   <p class="lede">Everything a first-time user needs: installing the APK, signing in, using each screen, updating later, and what every error message actually means. Written to be read on a phone.</p>
   <div class="chips">
     <span class="chip">Android <b>7.0+</b></span>
-    <span class="chip">Version <b>1.0.3</b></span>
+    <span class="chip">Version <b>1.0.4</b></span>
     <span class="chip"><b>105 MB</b></span>
     <span class="chip free">About 10 minutes to set up</span>
   </div>
@@ -444,7 +470,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
     <a href="#access">9. Focus Protection by brand</a>
     <a href="#update">10. Update ESpark</a>
     <a href="#trouble">11. When something goes wrong</a>
-    <a class="toc-dl" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">Download the APK</a>
+    <a class="toc-dl" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.4/ESpark-1.0.4.apk" rel="noopener">Download the APK</a>
   </aside>
 
   <main class="guide">
@@ -464,7 +490,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
       <h2><span class="num">2</span> Install the APK</h2>
       <p>ESpark is not on the Play Store yet, so you install the file yourself. This is a normal Android install, not a hack.</p>
       <ol class="steps-list">
-        <li><b>Tap Download APK.</b> The page you came from has the button, and the file is <a href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">ESpark-1.0.3.apk</a>. Wait for the download to finish.</li>
+        <li><b>Tap Download APK.</b> The page you came from has the button, and the file is <a href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.4/ESpark-1.0.4.apk" rel="noopener">ESpark-1.0.4.apk</a>. Wait for the download to finish.</li>
         <li><b>Open the file.</b> Pull down the notification shade and tap the finished download, or open <b>Files</b> (or your file manager), then <b>Downloads</b>, then tap the APK.</li>
         <li><b>Allow installs from this source.</b> Android will say it cannot install apps from this source. Tap <b>Settings</b> on that prompt, turn on <b>Allow from this source</b> for the browser or file manager you used, then press back.</li>
         <li><b>Tap Install.</b> If Play Protect says the app is not from the Play Store, tap <b>Install anyway</b>. Then tap <b>Open</b>.</li>
@@ -472,7 +498,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
       </ol>
       <div class="callout">
         <p class="callout-title">If the browser blocks the download</p>
-        <p>Chrome sometimes warns that this type of file can harm your device. Tap <b>Download anyway</b>. If the download stops at 99% or fails, free some space and try again on Wi-Fi. The file is 110,080,744 bytes; a smaller file means the download was cut off, so delete it and download again.</p>
+        <p>Chrome sometimes warns that this type of file can harm your device. Tap <b>Download anyway</b>. If the download stops at 99% or fails, free some space and try again on Wi-Fi. The file is 110,118,508 bytes; a smaller file means the download was cut off, so delete it and download again.</p>
       </div>
     </section>
 
@@ -686,7 +712,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
         <li>Download the new APK from the same download page.</li>
         <li>Open it and tap <b>Install</b>. Do not uninstall the old version first.</li>
         <li>Installing over the old app keeps your data, your streak and your saved doubts, because every ESpark build published here is signed with the same key.</li>
-        <li>To check which version you are on: open Android <b>Settings</b>, then <b>Apps</b>, then <b>ESpark</b>. The version is listed there. The current build is <b>1.0.3</b>.</li>
+        <li>To check which version you are on: open Android <b>Settings</b>, then <b>Apps</b>, then <b>ESpark</b>. The version is listed there. The current build is <b>1.0.4</b>.</li>
       </ol>
       <p class="small">You only need to uninstall first if Android says the app cannot be installed over the existing one. That happens when the installed copy came from a different signing key, which is not the case for any build on the download page.</p>
     </section>
@@ -712,7 +738,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
       <ul class="check">
         <li><b>App not installed.</b> Usually an older copy with a different signature, or too little free space. Uninstall the old ESpark, then install the new file.</li>
         <li><b>Blocked by Play Protect.</b> Tap <b>More details</b>, then <b>Install anyway</b>. Play Protect warns about every app it has not seen before, not only unsafe ones.</li>
-        <li><b>Parse error.</b> The download was cut off. Check the file is exactly 110,080,744 bytes, delete it and download again.</li>
+        <li><b>Parse error.</b> The download was cut off. Check the file is exactly 110,118,508 bytes, delete it and download again.</li>
         <li><b>The Install button stays grey.</b> Go back to the settings you opened in step 3 and make sure <b>Allow from this source</b> is on for the app you are opening the file from, not for a different one.</li>
       </ul>
     </section>
@@ -721,7 +747,7 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
       <h2 class="g-h2-plain">That is the whole loop</h2>
       <p>Add a chapter, sit a test, read one diagnosis, fix the cause. Repeat with the chapter you are weakest at. Everything else in the app is there to make that loop shorter.</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">
+        <a class="btn btn-primary" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.4/ESpark-1.0.4.apk" rel="noopener">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
           Download APK · 105 MB
         </a>
@@ -747,11 +773,11 @@ td:first-child{font-weight:700;color:var(--ink);width:34%}
 </footer>
 
 <div class="stickybar">
-  <a class="btn btn-primary" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk" rel="noopener">
+  <a class="btn btn-primary" href="https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.4/ESpark-1.0.4.apk" rel="noopener">
     <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
     Download APK
   </a>
-  <span class="sz">v1.0.3<br>105 MB</span>
+  <span class="sz">v1.0.4<br>105 MB</span>
 </div>
 </body>
 </html>

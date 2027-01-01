@@ -4,7 +4,7 @@
 
 ## Download
 
-- [ESpark 1.0.3 APK](https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.3/ESpark-1.0.3.apk): 110,080,744 bytes, package com.espark.app, Android 7.0+, SHA-256 2d6e662821443bd035e53dd5434f3b68b1d0c26fc676082f4cf29a0851fd65a3
+- [ESpark 1.0.4 APK](https://github.com/imutkarshh07/espark-releases/releases/download/v1.0.4/ESpark-1.0.4.apk): 110,118,508 bytes, package com.espark.app, Android 7.0+, SHA-256 431d2fd70f1e4f678993915b39341f347eaf7d3ab437b0c67b9977cac3bee271
 - [All ESpark releases](https://github.com/imutkarshh07/espark-releases)
 
 ## What it does
@@ -21,7 +21,7 @@ Download the APK, open it, allow installs from your browser or file manager when
 
 ## Facts
 
-- Version: 1.0.3 (versionCode 4), updated 29 December 2026
+- Version: 1.0.4 (versionCode 5), updated 1 January 2027
 - Package: com.espark.app
 - Size: 105 MB
 - Price: free
