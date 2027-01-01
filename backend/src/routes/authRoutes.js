@@ -36,6 +36,7 @@ router.post('/register', async (req, res) => {
     let userId = uuidv4();
     let supabaseUser = null;
     let supabaseSession = null;
+    let signUpError = null;
 
     // 1. Attempt Supabase Auth registration
     try {
@@ -67,6 +68,7 @@ router.post('/register', async (req, res) => {
           logger.warn('[Auth] Admin email auto-confirm skipped:', adminErr.message);
         }
       } else if (error) {
+        signUpError = error;
         logger.warn('[Auth] Supabase signUp note:', error.message);
         // If user already exists in Supabase, we can check or reuse
         if (error.message.includes('already registered')) {
@@ -84,6 +86,23 @@ router.post('/register', async (req, res) => {
       }
     } catch (sbErr) {
       logger.warn('[Auth] Supabase signUp exception, using local store:', sbErr.message);
+    }
+
+    // Without a Supabase user there is no auth.users row, and writing a profile
+    // with a made-up id fails the foreign key: the student saw a 500 while no
+    // account existed. Say what happened instead.
+    if (!supabaseUser) {
+      const message = String(signUpError?.message || '');
+      const rateLimited = message.toLowerCase().includes('rate limit');
+      logger.warn('[Auth] Registration stopped before creating a profile:', message || 'no user returned');
+      return errorResponse(
+        res,
+        rateLimited
+          ? 'Too many sign-up attempts right now. Please try again in a few minutes.'
+          : 'Your account could not be created. Please try again.',
+        rateLimited ? 'RATE_LIMIT_EXCEEDED' : 'AUTH_REGISTER_FAILED',
+        rateLimited ? 429 : 400
+      );
     }
 
     // 2. Persist student profile
