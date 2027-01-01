@@ -19,7 +19,7 @@ export const studyService = {
     return res.data;
   },
 
-  async updateProfile(updates: { name?: string; class?: string; exam?: string }) {
+  async updateProfile(updates: { name?: string; class?: string; exam?: string; avatar_url?: string | null }) {
     const res: any = await api.patch('/profile', updates);
     return res.data;
   },

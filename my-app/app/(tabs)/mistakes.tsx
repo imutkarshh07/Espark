@@ -96,8 +96,10 @@ const mapMistake = (m: any, index: number, total: number): QuestionMistakeData =
   const topic = textOrNull(m?.questions?.topic) || 'Untitled question';
   const subject = textOrNull(m?.attempts?.tests?.subject);
 
+  // A heading, not the diagnosis itself: the paragraph below already says it.
+  // Showing the same sentence twice was the duplication students saw.
   const headline = status === 'diagnosed'
-    ? (reason || 'The AI diagnosis for this question came back empty.')
+    ? 'Root Cause Diagnosis'
     : status === 'pending'
       ? 'AI diagnosis is still running for this question.'
       : `AI diagnosis failed${diagnosisError ? `: ${diagnosisError}` : '.'}`;
@@ -109,12 +111,6 @@ const mapMistake = (m: any, index: number, total: number): QuestionMistakeData =
   const categoryLabel = status === 'diagnosed'
     ? (category ? titleCase(category) : 'Not classified')
     : status === 'pending' ? 'Diagnosing' : 'Not diagnosed';
-
-  const diagnosisDetail = status === 'diagnosed'
-    ? (reason || 'The AI diagnosis for this question came back empty.')
-    : status === 'pending'
-      ? 'The AI service is still working on this mistake. The diagnosis appears here as soon as it finishes.'
-      : `No diagnosis was produced${diagnosisError ? ` (${diagnosisError})` : ''}. Retry to run the AI diagnosis again.`;
 
   const remediation = textOrNull(insight.recommended_action) || (status === 'diagnosed'
     ? 'The AI returned no remediation plan for this mistake.'
@@ -138,21 +134,12 @@ const mapMistake = (m: any, index: number, total: number): QuestionMistakeData =
     correctOption: textOrNull(m?.correct_answer) || 'The correct answer was not recorded.',
     correctReason: textOrNull(insight.explanation),
     diagnosisError,
+    // The diagnosis is rendered once, in the Root Cause card. This list holds
+    // only what adds to it.
     insights: [
       {
-        id: `i1-${m?.id ?? index}`,
-        num: 1,
-        title: 'Cognitive Diagnosis',
-        subtitle: status === 'diagnosed'
-          ? 'Produced by the AI diagnosis service'
-          : 'Waiting for the AI diagnosis service',
-        badgeBg: Theme.colors.secondaryFixed,
-        badgeText: Theme.colors.onSecondaryFixedVariant,
-        content: diagnosisDetail,
-      },
-      {
         id: `i2-${m?.id ?? index}`,
-        num: 2,
+        num: 1,
         title: 'Targeted Remediation Plan',
         subtitle: status === 'diagnosed'
           ? 'What the AI recommended for this mistake'

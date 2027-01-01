@@ -9,10 +9,23 @@ const validate = (schema) => (req, res, next) => {
   return next();
 };
 
+// An avatar is a preset key, a sticker key, a photo URL from Google, or a
+// photo the phone already cropped and shrank to 256x256 before sending. The
+// size cap keeps a full-size camera photo out of the profile row.
+const AVATAR_VALUE = /^(preset:(male|female)|sticker:[a-z0-9-]{1,24}|https:\/\/\S+|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$/;
+
 const updateProfileSchema = Joi.object({
   name: Joi.string().min(2).max(100).optional(),
   class: Joi.string().max(50).optional().allow('', null),
   exam: Joi.string().max(50).optional().allow('', null),
+  avatar_url: Joi.string()
+    .max(400000)
+    .optional()
+    .allow('', null)
+    .custom((value, helpers) => {
+      if (value === '' || value === null) return value;
+      return AVATAR_VALUE.test(value) ? value : helpers.error('any.invalid');
+    }, 'avatar value'),
 });
 
 const questionSchema = Joi.object({

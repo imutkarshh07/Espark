@@ -15,11 +15,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AppHeader } from '../../components/AppHeader';
-import { authService, UserProfile } from '../../services/authService';
+import { authService } from '../../services/authService';
+import { Identity, refreshIdentity, subscribeIdentity } from '../../services/identity';
+import { Avatar } from '../../components/Avatar';
 import { useTheme } from '../../context/ThemeContext';
 import { Theme } from '../../constants/Theme';
 import { studyService } from '../../services/studyService';
 import { InlineNotice } from '../../components/InlineNotice';
+import Constants from 'expo-constants';
+
+// Read from app.json through the build, so the About row can never drift from
+// the build the student actually installed.
+const appVersion = Constants.expoConfig?.version || '1.0.0';
 
 const FAQ_ITEMS = [
   {
@@ -47,7 +54,7 @@ const FAQ_ITEMS = [
 export default function MoreScreen() {
   const router = useRouter();
   const { colors, isDark, themeMode, setThemeMode } = useTheme();
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [identity, setIdentity] = useState<Identity | null>(null);
 
   // Modals
   const [showThemeModal, setShowThemeModal] = useState<boolean>(false);
@@ -71,8 +78,10 @@ export default function MoreScreen() {
   const loadUser = async () => {
     setReloadingUser(true);
     try {
-      const u = await authService.getCurrentUser();
-      setCurrentUser(u);
+      // The profile row is the source of truth for the name and the target
+      // exam, so this card can never disagree with the Student Profile screen.
+      const loaded = await refreshIdentity(true);
+      setIdentity(loaded);
       setAccountNotice(null);
     } catch (e: any) {
       // The card would otherwise show a blank account with no explanation.
@@ -84,7 +93,9 @@ export default function MoreScreen() {
   };
 
   useEffect(() => {
+    const unsubscribe = subscribeIdentity(setIdentity);
     loadUser();
+    return unsubscribe;
   }, []);
 
   const handleSignOut = async () => {
@@ -169,18 +180,18 @@ export default function MoreScreen() {
         >
           <View style={styles.profileLeft}>
             <View style={[styles.avatarWrapper, { borderColor: colors.primary }]}>
-              <Image source={{ uri: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200' }} style={styles.avatarImage} />
+              <Avatar value={identity?.avatarUrl} name={identity?.name} size={52} />
               <View style={styles.onlineBadge} />
             </View>
             <View style={styles.profileInfo}>
               <View style={styles.nameRow}>
                 <Text style={[styles.profileName, { color: colors.onSurface }]}>
-                  {currentUser?.name || 'Aspirant'}
+                  {identity?.name || 'Aspirant'}
                 </Text>
                 <MaterialIcons name="verified" size={16} color={colors.primary} />
               </View>
               <Text style={[styles.profileRole, { color: colors.onSurfaceVariant }]}>
-                {currentUser?.exam ? `${currentUser.exam} Aspirant` : 'JEE / NEET Student'}
+                {identity?.exam ? `${identity.exam} Aspirant` : 'ESpark Student'}
               </Text>
               <View style={styles.streakPill}>
                 <MaterialIcons name="local-fire-department" size={14} color="#D97706" />
@@ -306,7 +317,7 @@ export default function MoreScreen() {
                 <View style={styles.settingTextContainer}>
                   <Text style={[styles.settingTitle, { color: colors.onSurface }]}>About</Text>
                   <Text style={[styles.settingSub, { color: colors.onSurfaceVariant }]}>
-                    ESpark v1.2.0 • Architecture & Credits
+                    {`ESpark v${appVersion} • Architecture & Credits`}
                   </Text>
                 </View>
               </View>

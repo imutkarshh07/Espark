@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Theme } from '../constants/Theme';
 import { useTheme } from '../context/ThemeContext';
+import { Avatar } from './Avatar';
+import { getIdentity, refreshIdentity, subscribeIdentity, Identity } from '../services/identity';
 
 interface AppHeaderProps {
   title?: string;
@@ -22,6 +24,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const [identity, setIdentity] = useState<Identity | null>(getIdentity());
+
+  useEffect(() => {
+    const unsubscribe = subscribeIdentity(setIdentity);
+    void refreshIdentity();
+    return unsubscribe;
+  }, []);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderBottomColor: colors.outlineVariant }]}>
@@ -77,10 +86,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             style={[styles.avatarButton, { borderColor: colors.primary }]}
             onPress={() => router.push('/profile')}
           >
-            <Image
-              source={{ uri: Theme.assets.avatar }}
-              style={styles.avatarImage}
-            />
+            <Avatar value={identity?.avatarUrl} name={identity?.name} size={32} />
           </TouchableOpacity>
         )}
       </View>

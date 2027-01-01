@@ -19,6 +19,10 @@ import { InlineNotice } from '../components/InlineNotice';
 import { studyService } from '../services/studyService';
 import { authService } from '../services/authService';
 import { safeStorage } from '../services/safeStorage';
+import { Avatar } from '../components/Avatar';
+import { AvatarPicker } from '../components/AvatarPicker';
+import { saveAvatar } from '../services/avatarService';
+import { setIdentity } from '../services/identity';
 
 export const STUDY_STRATEGIES = [
   {
@@ -112,6 +116,9 @@ export default function ProfileScreen() {
   const [strategyIndex, setStrategyIndex] = useState<number>(0);
   const [targetIntakeYear, setTargetIntakeYear] = useState<number>(new Date().getFullYear() + 1);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [showAvatarPicker, setShowAvatarPicker] = useState<boolean>(false);
+  const [savingAvatar, setSavingAvatar] = useState<boolean>(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -140,6 +147,9 @@ export default function ProfileScreen() {
         }
         if (profile?.class) {
           setClassName(profile.class);
+        }
+        if (profile) {
+          setAvatarUrl(profile.avatar_url || null);
         }
 
         const safeAttempts = attempts || [];
@@ -195,6 +205,12 @@ export default function ProfileScreen() {
       });
       if (updated?.name) setName(updated.name);
       if (updated?.exam) setExam(updated.exam);
+      // Every other screen reads this, so the More tab follows the profile.
+      setIdentity({
+        name: updated?.name || editName,
+        exam: updated?.exam || editExam,
+        avatarUrl: updated?.avatar_url ?? avatarUrl,
+      });
       setIsEditing(false);
     } catch (e: any) {
       // Keep the edit open and say what happened: silently reverting the typed
@@ -203,6 +219,28 @@ export default function ProfileScreen() {
       setProfileNotice(e?.message || 'Your changes could not be saved. Please try again.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleAvatarPicked = async (value: string) => {
+    setSavingAvatar(true);
+    try {
+      const updated = await saveAvatar(value);
+      const saved = updated?.avatar_url ?? value;
+      setAvatarUrl(saved);
+      setIdentity({
+        name: updated?.name || name,
+        exam: updated?.exam || exam,
+        class: updated?.class || className,
+        avatarUrl: saved,
+      });
+      setProfileNotice(null);
+      setShowAvatarPicker(false);
+    } catch (e: any) {
+      console.warn('[Profile] Avatar save failed:', e);
+      setProfileNotice(e?.message || 'Your avatar could not be saved. Please try again.');
+    } finally {
+      setSavingAvatar(false);
     }
   };
 
@@ -294,7 +332,32 @@ export default function ProfileScreen() {
           <View style={styles.glowCircle2} />
 
           <View style={styles.avatarContainer}>
-            <Image source={{ uri: Theme.assets.avatar }} style={styles.avatarImg} />
+            <TouchableOpacity
+              accessibilityLabel="Change your avatar"
+              onPress={() => setShowAvatarPicker(true)}
+              activeOpacity={0.85}
+              disabled={savingAvatar}
+            >
+              <Avatar
+                value={avatarUrl}
+                name={name}
+                size={76}
+                borderColor={Theme.colors.surfaceContainerLow}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityLabel="Change your avatar"
+              style={styles.avatarEditBadge}
+              onPress={() => setShowAvatarPicker(true)}
+              disabled={savingAvatar}
+              activeOpacity={0.85}
+            >
+              {savingAvatar ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <MaterialIcons name="photo-camera" size={13} color="#FFFFFF" />
+              )}
+            </TouchableOpacity>
             <View style={styles.schoolBadge}>
               <MaterialIcons name="school" size={14} color={Theme.colors.onSecondary} />
             </View>
@@ -644,6 +707,15 @@ export default function ProfileScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <AvatarPicker
+        visible={showAvatarPicker}
+        currentValue={avatarUrl}
+        name={name}
+        saving={savingAvatar}
+        onPick={handleAvatarPicked}
+        onClose={() => setShowAvatarPicker(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -707,12 +779,18 @@ const styles = StyleSheet.create({
     position: 'relative',
     marginBottom: 10,
   },
-  avatarImg: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+  avatarEditBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
-    borderColor: Theme.colors.surfaceContainerLow,
+    borderColor: Theme.colors.surfaceContainerLowest,
   },
   schoolBadge: {
     position: 'absolute',
