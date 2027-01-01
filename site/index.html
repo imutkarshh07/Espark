@@ -17,16 +17,16 @@
 <meta property="og:url" content="https://getespark.vercel.app/">
 <meta property="og:title" content="ESpark — AI Study App for Android (Free APK)">
 <meta property="og:description" content="Snap a doubt, get a worked solution. Turn your own PDFs into practice tests. See why each wrong answer was wrong. Free Android APK, v1.0.3, 105 MB.">
-<meta property="og:image" content="https://getespark.vercel.app/assets/og.png">
+<meta property="og:image" content="https://getespark.vercel.app/assets/og-screens.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ESpark app icon with the text: Your notes in. Practice out. Free Android APK, version 1.0.3, 105 MB.">
+<meta property="og:image:alt" content="ESpark share card: the words Your notes in. Practice out. beside a real screenshot of the app's analytics screen, with Free, v1.0.3, 105 MB and Android 7.0+.">
 <meta property="og:locale" content="en_IN">
 
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ESpark — AI Study App for Android (Free APK)">
 <meta name="twitter:description" content="Snap a doubt, get a worked solution. Turn your own PDFs into practice tests. See why each wrong answer was wrong. Free APK, v1.0.3.">
-<meta name="twitter:image" content="https://getespark.vercel.app/assets/og.png">
+<meta name="twitter:image" content="https://getespark.vercel.app/assets/og-screens.png">
 
 <link rel="icon" href="/assets/favicon-64.png" sizes="64x64" type="image/png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -148,6 +148,7 @@ h1 .mark svg{position:absolute;left:-2%;right:-2%;bottom:-.22em;width:104%;heigh
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
   padding:22px;text-align:center;
 }
+.screen picture{display:contents}
 .screen img{width:44%;max-width:120px}
 .screen .nm{font-weight:800;font-size:20px;letter-spacing:-.02em}
 .screen .ver{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
@@ -163,6 +164,31 @@ h1 .mark svg{position:absolute;left:-2%;right:-2%;bottom:-.22em;width:104%;heigh
 .f3{bottom:6%;left:max(0px,10%);}
 @media(max-width:760px){.phone-wrap{display:none}}
 @media(max-width:520px){.float{font-size:11.5px;padding:8px 11px}.phone{width:min(232px,60vw);border-radius:34px;padding:9px}.screen{border-radius:26px;gap:10px}.screen img{width:40%}.screen .tag{display:none}.phone-wrap{padding:2px 0 6px}.hero{padding-top:22px}}
+
+/* ---------- screens ---------- */
+.screens{padding-top:clamp(6px,1.6vw,16px)}
+.shots{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px;padding:0}
+.shot{margin:0}
+.shot-frame{background:linear-gradient(160deg,#2A3242,#141B27);padding:8px;border-radius:26px;box-shadow:0 26px 44px -30px rgba(30,42,62,.55),0 0 0 1px rgba(30,42,62,.14)}
+.shot-frame img{display:block;width:100%;height:auto;border-radius:19px;background:#FEFCF8}
+.shot-link{display:block;border-radius:26px;text-decoration:none}
+.shot-link:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
+.shot-link:hover .shot-frame{box-shadow:0 30px 50px -28px rgba(30,42,62,.6),0 0 0 1px rgba(226,85,43,.35)}
+.shot-zoom{display:none}
+@media(min-width:761px){.shot-zoom{display:block;margin-top:9px;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:center}}
+.shot figcaption{margin-top:14px;font-size:14.6px;line-height:1.5;color:var(--ink-2)}
+.shot figcaption b{display:block;font-size:15.4px;font-weight:800;color:var(--ink);letter-spacing:-.01em;margin-bottom:3px}
+.swipe{display:none}
+@media(max-width:1000px){.shots{grid-template-columns:repeat(2,1fr);gap:20px}}
+@media(max-width:760px){
+  .shots{display:flex;grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;
+    margin-left:calc(var(--pad) * -1);margin-right:calc(var(--pad) * -1);padding:2px var(--pad) 6px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .shots::-webkit-scrollbar{display:none}
+  .shots li{flex:0 0 min(70%,268px);scroll-snap-align:center}
+  .shot figcaption{font-size:13.9px;margin-top:11px}
+  .swipe{display:block;margin-top:10px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+}
 
 /* ---------- sections ---------- */
 section{padding:clamp(46px,7vw,84px) 0}
@@ -303,6 +329,12 @@ footer{border-top:1px solid var(--line);padding:34px 0 96px;font-size:14px;color
       "installUrl":"https://getespark.vercel.app/",
       "url":"https://getespark.vercel.app/",
       "image":"https://getespark.vercel.app/assets/icon-512.png",
+      "screenshot":[
+        "https://getespark.vercel.app/assets/screens/home-720.jpg",
+        "https://getespark.vercel.app/assets/screens/mistakes-720.jpg",
+        "https://getespark.vercel.app/assets/screens/analytics-720.jpg",
+        "https://getespark.vercel.app/assets/screens/profile-720.jpg"
+      ],
       "description":"ESpark is an Android study app: photograph a doubt and get a worked solution, turn your own PDFs and notes into practice tests and mock exams, and get a diagnosis of why each wrong answer was wrong.",
       "featureList":[
         "AI doubt solver with step-by-step worked solutions",
@@ -346,9 +378,10 @@ footer{border-top:1px solid var(--line);padding:34px 0 96px;font-size:14px;color
 
 <header>
   <div class="wrap bar">
-    <a class="brand" href="/"><img src="/assets/icon-192.png" width="30" height="30" alt="ESpark app icon">ESpark</a>
+    <a class="brand" href="/"><img src="/assets/icon-64.png" width="30" height="30" alt="ESpark app icon">ESpark</a>
     <nav aria-label="Sections">
       <a href="#features">Features</a>
+      <a href="#screens">Screens</a>
       <a href="/guide">Guide</a>
       <a href="#how">How it works</a>
       <a href="#install">Install</a>
@@ -386,7 +419,7 @@ footer{border-top:1px solid var(--line);padding:34px 0 96px;font-size:14px;color
     <div class="phone-wrap" aria-hidden="true">
       <div class="phone">
         <div class="screen">
-          <img src="/assets/emblem.png" alt="" width="120" height="122">
+          <picture><source type="image/webp" srcset="/assets/emblem-240.webp"><img src="/assets/emblem-240.png" alt="" width="120" height="122"></picture>
           <span class="nm">ESpark</span>
           <span class="ver">v1.0.3</span>
           <span class="tag">Study smarter, not longer</span>
@@ -398,6 +431,63 @@ footer{border-top:1px solid var(--line);padding:34px 0 96px;font-size:14px;color
     </div>
   </div>
 </div>
+
+<section id="screens" class="screens">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <p class="eyebrow">Screens</p>
+      <h2>The app, on a real phone</h2>
+      <p class="sub">No mockups. These are captures from ESpark running on Android, in the order a session runs: start on Home, sit a test, then read why the wrong answers were wrong.</p>
+    </div>
+    <ul class="shots rv" tabindex="0" aria-label="ESpark screenshots">
+      <li>
+        <figure class="shot">
+          <a class="shot-link" href="/assets/screens/home-720.jpg" target="_blank" rel="noopener" aria-label="Open the Home screenshot at full size"><div class="shot-frame">
+            <picture>
+              <source type="image/webp" srcset="/assets/screens/home-360.webp 360w, /assets/screens/home-540.webp 540w, /assets/screens/home-720.webp 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px">
+              <img src="/assets/screens/home-720.jpg" srcset="/assets/screens/home-360.jpg 360w, /assets/screens/home-540.jpg 540w, /assets/screens/home-720.jpg 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px" width="720" height="1529" alt="ESpark Home screen with a greeting, a JEE exam badge, tiles for Practice Test, Doubt Solver, Focus Timer and Leaderboard, today's progress showing accuracy and streak, and a mistake breakdown chart." decoding="async">
+            </picture>
+          </div></a><p class="shot-zoom">Open full size</p>
+          <figcaption><b>Home.</b> Four ways in, today's accuracy and streak, and a live split of the mistakes you have made so far.</figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <a class="shot-link" href="/assets/screens/mistakes-720.jpg" target="_blank" rel="noopener" aria-label="Open the Mistake Analysis screenshot at full size"><div class="shot-frame">
+            <picture>
+              <source type="image/webp" srcset="/assets/screens/mistakes-360.webp 360w, /assets/screens/mistakes-540.webp 540w, /assets/screens/mistakes-720.webp 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px">
+              <img src="/assets/screens/mistakes-720.jpg" srcset="/assets/screens/mistakes-360.jpg 360w, /assets/screens/mistakes-540.jpg 540w, /assets/screens/mistakes-720.jpg 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px" width="720" height="1529" alt="Mistake Analysis screen for a Mathematics question: the answer marked Conceptual and Diagnosed, a written reason it was wrong, the selected answer shown beside the correct one, and a Deep Dive Breakdown section." loading="lazy" decoding="async">
+            </picture>
+          </div></a><p class="shot-zoom">Open full size</p>
+          <figcaption><b>Mistake Analysis.</b> Each wrong answer is put in a category and explained, next to the option you actually chose.</figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <a class="shot-link" href="/assets/screens/analytics-720.jpg" target="_blank" rel="noopener" aria-label="Open the ESpark Analytics screenshot at full size"><div class="shot-frame">
+            <picture>
+              <source type="image/webp" srcset="/assets/screens/analytics-360.webp 360w, /assets/screens/analytics-540.webp 540w, /assets/screens/analytics-720.webp 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px">
+              <img src="/assets/screens/analytics-720.jpg" srcset="/assets/screens/analytics-360.jpg 360w, /assets/screens/analytics-540.jpg 540w, /assets/screens/analytics-720.jpg 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px" width="720" height="1529" alt="ESpark Analytics screen: a mistake distribution chart totalling 17 mistakes, with the Conceptual category expanded to show its root cause diagnosis and a recent test snapshot." loading="lazy" decoding="async">
+            </picture>
+          </div></a><p class="shot-zoom">Open full size</p>
+          <figcaption><b>ESpark Analytics.</b> Mistakes grouped by category or chapter, with the root cause of each one and the question that produced it.</figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <a class="shot-link" href="/assets/screens/profile-720.jpg" target="_blank" rel="noopener" aria-label="Open the Student Profile screenshot at full size"><div class="shot-frame">
+            <picture>
+              <source type="image/webp" srcset="/assets/screens/profile-360.webp 360w, /assets/screens/profile-540.webp 540w, /assets/screens/profile-720.webp 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px">
+              <img src="/assets/screens/profile-720.jpg" srcset="/assets/screens/profile-360.jpg 360w, /assets/screens/profile-540.jpg 540w, /assets/screens/profile-720.jpg 720w" sizes="(max-width:760px) 268px, (max-width:1000px) 44vw, 250px" width="720" height="1529" alt="Student Profile screen with an avatar, the student's name and JEE Aspirant label, an ESpark coach insight, a consistency hub showing the current streak and logged study hours, and the exam goal set to JEE Main and Advanced." loading="lazy" decoding="async">
+            </picture>
+          </div></a><p class="shot-zoom">Open full size</p>
+          <figcaption><b>Student Profile.</b> Exam goal, study streak and logged hours in one place, plus a coach insight on what to fix next.</figcaption>
+        </figure>
+      </li>
+    </ul>
+    <p class="swipe">Swipe for the next screen →</p>
+  </div>
+</section>
 
 <section id="features">
   <div class="wrap">
@@ -590,7 +680,7 @@ footer{border-top:1px solid var(--line);padding:34px 0 96px;font-size:14px;color
 
 <footer>
   <div class="wrap foot">
-    <a class="brand" href="/" style="font-size:15px"><img src="/assets/icon-192.png" width="22" height="22" alt="">ESpark</a>
+    <a class="brand" href="/" style="font-size:15px"><img src="/assets/icon-64.png" width="22" height="22" alt="">ESpark</a>
     <a href="#features">Features</a>
     <a href="/guide">Guide</a>
     <a href="#install">Install</a>
